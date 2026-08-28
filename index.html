@@ -126,6 +126,12 @@
 </div>
 
 <div id="dropHint">📷 松手，把照片放进来</div>
+<div id="importHint" hidden>
+  <span class="ih-ico">📷</span>
+  <span class="ih-txt">当前显示的是演示图。点此导入你的照片，或运行 <code>node server.js</code> 自动加载。</span>
+  <button id="ihImport" class="ih-btn">📁 导入照片</button>
+  <button id="ihClose" class="ih-btn ghost">知道了</button>
+</div>
 <div id="toast" hidden></div>
 <input type="file" id="filePicker" accept="image/*" multiple hidden>
 <input type="file" id="folderPicker" accept="image/*" webkitdirectory directory multiple hidden>

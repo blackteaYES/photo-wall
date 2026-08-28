@@ -1,5 +1,7 @@
 'use strict';
 /* ================= 工具栏 / 布局菜单 / 主题面板 ================= */
+function showImportHint(){const el=document.getElementById('importHint');if(el)el.hidden=false;}
+function hideImportHint(){const el=document.getElementById('importHint');if(el)el.hidden=true;}
 function updateSheet(){
   let active=null;
   $$('#themeGrid .th-card').forEach(c=>{
@@ -58,6 +60,11 @@ function buildDock(){
     if(e.target.files.length)setPhotos(await filesToPhotos(e.target.files));
     e.target.value='';
   });
+  /* 演示模式导入引导横幅 */
+  $('#ihImport').addEventListener('click',()=>{
+    ('webkitdirectory' in document.createElement('input')?$('#folderPicker'):$('#filePicker')).click();
+  });
+  $('#ihClose').addEventListener('click',hideImportHint);
   /* 灯箱按钮 */
   $('.lb-close').addEventListener('click',closeLightbox);
   $('.lb-prev').addEventListener('click',()=>navLightbox(-1));

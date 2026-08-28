@@ -28,7 +28,7 @@ setTimeout(async()=>{
   if(fromDir.length)setPhotos(fromDir,false);
   else{
     setPhotos(PLACEHOLDERS,false);
-    if(location.protocol==='file:')console.info('[照片墙] file:// 下无法自动读取 photos 目录，可点右上角导入或拖放照片');
+    showImportHint();
   }
 },splashDelay);
 setTimeout(()=>document.body.classList.add('booted'),2500);

@@ -172,6 +172,7 @@ async function filesToPhotos(files){
   return out;
 }
 function setPhotos(list,announce=true,entrance=true){
+  const ih=document.getElementById('importHint');if(ih)ih.hidden=true;
   state.objUrls.forEach(u=>URL.revokeObjectURL(u));state.objUrls=[];
   state.photos=list;
   const n=list.length;
