@@ -13,3 +13,4 @@
 ## Git 约定（重要）
 - 远程：`https://github.com/blackteaYES/photo-wall.git`
 - `photos/` 中的真实照片**严禁入库**。`.gitignore` 已忽略 `photos/*`，仅保留 `*.txt` 占位说明。提交代码时务必确认没有把照片加进暂存区。
+- commit 信息请一定使用中文。
