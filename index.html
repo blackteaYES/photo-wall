@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>✨ 光影照片墙</title>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/layouts.css">
+<link rel="stylesheet" href="css/themes.css">
+</head>
+<body data-theme="star" data-skin="hairline" data-layout="gallery">
+
+<div id="bgA" class="bg-layer show"></div>
+<div id="bgB" class="bg-layer"></div>
+<div id="photoBg"><div class="pb a"></div><div class="pb b"></div></div>
+<div id="blobs"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="blob b4"></div></div>
+<div id="floor"></div>
+<canvas id="fx"></canvas>
+<div id="vignette"></div>
+<div id="grain"></div>
+<div id="flash"></div>
+
+<div id="splash"><div class="sp-inner">
+  <div class="sp-title" id="spTitle"></div>
+  <div class="sp-line"></div>
+  <div class="sp-sub">LIGHT &amp; SHADOW · PHOTO WALL</div>
+</div></div>
+
+<header id="topbar">
+  <div class="chip" id="brand">✨ <span class="logo-txt">光影照片墙</span></div>
+  <div id="top-actions">
+    <div class="chip" id="count-chip">—</div>
+    <button class="chip icon-btn" id="btnImport" title="导入照片 / 文件夹" aria-label="导入照片">
+      <svg viewBox="0 0 24 24"><path d="M3 7V5.5A1.5 1.5 0 0 1 4.5 4h4l2 2.5h7A1.5 1.5 0 0 1 19 8v1"/><path d="M3 9h15.2a1.6 1.6 0 0 1 1.55 1.22l1.6 6.5A1.4 1.4 0 0 1 20 18.6H5.2a1.6 1.6 0 0 1-1.55-1.22L3 13.5Z"/></svg>
+    </button>
+  </div>
+</header>
+
+<section id="hero">
+  <div class="eyebrow">PHOTO WALL — MOMENTS</div>
+  <h1>我的照片墙</h1>
+  <div class="meta">
+    <span id="metaCount">—</span>
+    <span>主题 <b id="metaTheme">星语紫夜</b></span>
+    <span>2026</span>
+  </div>
+</section>
+
+<main id="stage"><div id="wall"></div></main>
+
+<div id="layoutRoot"><!-- 各布局容器由 js/layouts/<id>.js 自注册注入 --></div>
+
+<nav id="dock">
+  <button class="dk-btn" id="btnLayout" title="选择布局" aria-label="选择布局">
+    <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
+    <span class="lb">布局</span>
+  </button>
+  <span class="dk-sep"></span>
+  <button class="dk-btn" id="btnTheme" title="选择主题" aria-label="选择主题">
+    <span class="swatch"></span>
+    <span class="lb" id="themeName">星语紫夜</span>
+  </button>
+</nav>
+
+<div id="layoutPop">
+  <h3 style="font-size:13px;letter-spacing:.2em;opacity:.6;margin:2px 4px 10px;font-weight:600">布局方式</h3>
+  <div class="grid" id="layoutGrid"></div>
+</div>
+
+<div id="tempo">
+  <button id="tempoToggle" title="暂停 / 继续自动轮播">⏸ 暂停</button>
+  <span class="tl">节奏</span>
+  <button data-v="slow" title="停留 6 秒">舒缓</button>
+  <button data-v="std" title="停留 2.6 秒">标准</button>
+  <button data-v="fast" title="停留 1.2 秒">轻快</button>
+  <button data-v="custom" title="自定义停留时长（再点一次收起）">自定义</button>
+  <div id="tempoCustom">
+    <span>停留时长</span>
+    <input type="range" id="tempoRange" min="800" max="8000" step="200" aria-label="轮播停留时长">
+    <span id="tempoVal">2.6s</span>
+  </div>
+</div>
+
+<button id="bgBtn" title="更换背景照片 / 调整模糊">🖼 更换背景</button>
+
+<div id="bgPicker">
+  <div class="bgp-back"></div>
+  <div class="bgp-panel">
+    <h3 id="bgpGridH">🖼 时光画幕 · 选择背景照片</h3>
+    <div id="bgpGrid"></div>
+    <div id="bgpBlurView">
+      <h3 class="bgp-title">调整模糊</h3>
+      <div class="bgp-preview"></div>
+      <div class="bgp-blur">
+        <span class="bl">模糊</span>
+        <button data-b="6">清晰</button>
+        <button data-b="16">柔和</button>
+        <button data-b="26">标准</button>
+        <button data-b="40">梦幻</button>
+        <input type="range" id="bgpRange" min="0" max="50" step="1" aria-label="背景模糊程度">
+        <span id="bgpBlurVal">16px</span>
+      </div>
+      <div class="bgp-actions">
+        <button class="ghost" id="bgpBack">← 重选照片</button>
+        <button class="primary" id="bgpApply">✓ 应用效果</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="sheetBack"></div>
+<div id="sheet">
+  <h3>主题氛围</h3>
+  <div class="grid" id="themeGrid"></div>
+</div>
+
+<div id="lightbox">
+  <div class="lb-backdrop"></div>
+  <div class="lb-wrap"><div class="lb-ph"></div></div>
+  <div class="lb-cap"></div>
+  <div id="lbStrip"></div>
+  <button class="lb-btn lb-close" title="关闭 (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="lb-btn lb-bg" title="设为模糊背景（时光画幕主题）"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></svg></button>
+  <button class="lb-btn lb-prev" title="上一张"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+  <button class="lb-btn lb-next" title="下一张"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+</div>
+
+<div id="dropHint">📷 松手，把照片放进来</div>
+<div id="toast" hidden></div>
+<input type="file" id="filePicker" accept="image/*" multiple hidden>
+<input type="file" id="folderPicker" accept="image/*" webkitdirectory directory multiple hidden>
+
+<script src="js/util.js"></script>
+<script src="js/config.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/core.js"></script>
+<script src="js/cards.js"></script>
+<script src="js/layouts/registry.js"></script>
+<script src="js/layouts/gallery.js"></script>
+<script src="js/layouts/masonry.js"></script>
+<script src="js/layouts/ring.js"></script>
+<script src="js/layouts/cover.js"></script>
+<script src="js/layouts/ferris.js"></script>
+<script src="js/layouts/sphere.js"></script>
+<script src="js/layouts/helix.js"></script>
+<script src="js/layouts/hex.js"></script>
+<script src="js/layouts/fan.js"></script>
+<script src="js/layouts/desk.js"></script>
+<script src="js/layouts/float.js"></script>
+<script src="js/layouts/timeline.js"></script>
+<script src="js/layouts/tunnel.js"></script>
+<script src="js/layouts/chime.js"></script>
+<script src="js/layouts/wave.js"></script>
+<script src="js/layouts/cinema.js"></script>
+<script src="js/lightbox.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

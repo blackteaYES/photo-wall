@@ -1,0 +1,186 @@
+'use strict';
+/* ================= 全局状态 ================= */
+const state={
+  photos:[],view:[],cards:[],layout:'gallery',theme:THEMES[1],bgPhoto:null,
+  tempo:'std',prevTempo:'std',holdMs:2600,bgBlur:16,
+  ring:{rot:-14,vel:0,drag:false,lastDx:0,
+        phase:'settle',holdT:0,moveFrom:-14,moveTo:0,moveT:0,window:78},
+  cf:{pos:0,vel:0,drag:false,phase:'settle',holdT:0,moveFrom:0,moveTo:0,moveT:0},
+  sphere:{rotY:0,rotX:-.18,vel:0,drag:false,lastDx:0},
+  hx:{rot:0,vel:0,drag:false},
+  tl:{idx:0,drag:false,holdT:0},
+  tn:{cam:0,vel:0,hold:false},
+  fe:{rot:0,vel:0,drag:false},
+  wv:{cam:0,vel:0,hold:false},
+  cinema:{idx:-1,holdT:0},
+  lb:{idx:-1,open:false},
+  objUrls:[],
+};
+const tempoMove=hold=>clamp(Math.sqrt(2600/hold)*.02,.012,.036);
+const tempoCfg=()=>state.tempo==='custom'?{hold:state.holdMs,move:tempoMove(state.holdMs)}:(TEMPOS[state.tempo]||TEMPOS.std);
+const RING_P=2600,ringScale=e=>.6+.44*e; /* 透视距离与景深缩放曲线（半径求解与渲染共用） */
+
+/* ================= 顶栏提示 ================= */
+let toastT=0;
+function toast(msg){
+  const el=$('#toast');el.hidden=false;el.textContent=msg;el.classList.add('show');
+  clearTimeout(toastT);toastT=setTimeout(()=>{el.classList.remove('show');},1600);
+}
+
+/* ================= 背景交叉淡入 ================= */
+let bgFront=true;
+function crossfadeBG(t){
+  const showing=bgFront?$('#bgA'):$('#bgB'), hidden=bgFront?$('#bgB'):$('#bgA');
+  hidden.style.backgroundImage=[t.texture,t.gradient].filter(Boolean).join(',')||'none';
+  hidden.style.backgroundColor=t.solid;
+  hidden.classList.add('show');showing.classList.remove('show');
+  bgFront=!bgFront;
+  document.documentElement.style.setProperty('--bg-solid',t.solid);
+}
+
+/* ================= 指针视差（极光 + 画廊倾角） ================= */
+const PXM={tx:0,ty:0,cx:0,cy:0,loop:null,lx:1e9,ly:1e9};
+PXM.init=function(){
+  if(!FINE||RM)return;
+  addEventListener('pointermove',e=>{
+    this.tx=e.clientX/innerWidth*2-1;this.ty=e.clientY/innerHeight*2-1;
+  });
+  this.loop=makeLoop(()=>{
+    this.cx+=(this.tx-this.cx)*.04;this.cy+=(this.ty-this.cy)*.04;
+    if(Math.abs(this.cx-this.lx)<.001&&Math.abs(this.cy-this.ly)<.001)return; /* 静止时不写样式 */
+    this.lx=this.cx;this.ly=this.cy;
+    $('#blobs').style.transform=`translate(${(this.cx*14).toFixed(1)}px,${(this.cy*10).toFixed(1)}px)`;
+    if(state.layout==='ring')
+      $('#ring').style.transform=`rotateX(${(-8+this.cy*2.4).toFixed(2)}deg) rotateZ(${(-this.cx*1.1).toFixed(2)}deg)`;
+  });
+};
+
+/* ================= 时光画幕：照片模糊背景 ================= */
+const PB={front:true,
+  set(p){
+    const src=(p&&(p.disp||p.src));if(!src)return;
+    const a=$('#photoBg .pb.a'),b=$('#photoBg .pb.b');
+    const showing=this.front?a:b, hidden=this.front?b:a;
+    hidden.style.backgroundImage=`url("${src}")`;
+    hidden.classList.add('show');showing.classList.remove('show');
+    this.front=!this.front;state.bgPhoto=p;
+  },
+};
+
+/* ================= 主题应用 ================= */
+function applyTheme(id,announce=true){
+  const t=THEMES.find(t=>t.id===id)||THEMES[1];
+  const first=state.theme.id!==t.id;
+  state.theme=t;
+  document.body.dataset.theme=id;
+  document.body.dataset.skin=t.skin||'hairline';
+  const r=document.documentElement.style;
+  r.setProperty('--accent',t.accent);r.setProperty('--accent2',t.accent2);
+  r.setProperty('--text',t.text);r.setProperty('--dock-bg',t.dock);
+  r.setProperty('--dock-border',t.dockBorder);r.setProperty('--lb-back',t.lb);
+  r.setProperty('--vig',t.vig);r.setProperty('--blob-op',t.blobOp);
+  r.setProperty('--grain-op',t.grain);
+  crossfadeBG(t);FX.set(t.particle);updateSheet();
+  $('#themeName').textContent=t.name;
+  $('#metaTheme').textContent=t.name;
+  if(t.id==='photo'&&!state.bgPhoto){ /* 首次进入画幕主题：自动取第一张，提示可换 */
+    const p=state.photos[0]||state.view[0];
+    if(p)PB.set(p);
+  }
+  if(announce&&first){
+    toast(t.id==='photo'?'🖼 时光画幕 · 右上角「更换背景」可选照片和模糊':`${t.emoji} ${t.name}`);
+    FX.burst(innerWidth/2,innerHeight*.56);
+    if(!RM)$('#flash').animate([{opacity:0},{opacity:.16},{opacity:0}],{duration:420,easing:'ease-out'});
+  }
+}
+
+/* ================= 照片数据装载 ================= */
+/* 预生成两张派生图：
+   thumb: 24px 微缩图，放大后天然模糊 → 铺底零成本
+   disp:  长边 ≤1000px 的显示图 → 避免整页解码 4000px 原图 */
+function deriveVariants(img){
+  const w=img.naturalWidth,h=img.naturalHeight;
+  try{
+    const c1=document.createElement('canvas');
+    const s1=24/Math.max(w,h);
+    c1.width=Math.max(1,Math.round(w*s1));c1.height=Math.max(1,Math.round(h*s1));
+    const g1=c1.getContext('2d');
+    g1.drawImage(img,0,0,c1.width,c1.height);
+    g1.fillStyle='rgba(0,0,0,.12)';g1.fillRect(0,0,c1.width,c1.height);
+    const thumb=c1.toDataURL('image/jpeg',.6);
+    let disp=img.src;
+    if(Math.max(w,h)>1400){
+      const s2=1000/Math.max(w,h);
+      const c2=document.createElement('canvas');
+      c2.width=Math.round(w*s2);c2.height=Math.round(h*s2);
+      c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height);
+      disp=c2.toDataURL('image/jpeg',.85);
+    }
+    return{thumb,disp};
+  }catch(e){return{thumb:img.src,disp:img.src};}
+}
+function probeImage(src){
+  return new Promise(res=>{
+    const im=new Image();
+    im.onload=()=>{
+      const v=deriveVariants(im);
+      res({ok:true,src,ratio:(im.naturalWidth/im.naturalHeight)||1,thumb:v.thumb,disp:v.disp});
+    };
+    im.onerror=()=>res({ok:false});
+    im.src=src;
+  });
+}
+function nameFromFile(f){return decodeURIComponent(f.name).replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();}
+function nameFromURL(u){
+  try{const n=decodeURIComponent(new URL(u).pathname.split('/').pop()||'');
+    return n.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
+  }catch(e){return '';}
+}
+async function loadFromDir(){
+  if(!/^https?:$/.test(location.protocol))return[];
+  try{
+    const res=await fetch('photos/');
+    if(!res.ok)return[];
+    const doc=new DOMParser().parseFromString(await res.text(),'text/html');
+    const seen=new Set();const urls=[];
+    for(const a of doc.querySelectorAll('a')){
+      const href=a.getAttribute('href');
+      if(!href||/\/(\?\S*)?$/.test(href))continue;
+      if(!/\.(jpe?g|png|webp|gif|avif|bmp|svg)(\?\S*)?$/i.test(href))continue;
+      const u=new URL(href,res.url||location.href+'photos/').href;
+      if(!seen.has(u)){seen.add(u);urls.push(u);}
+    }
+    urls.sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
+    const out=[];
+    for(const u of urls.slice(0,120)){
+      const p=await probeImage(u);
+      if(p.ok)out.push({id:u,kind:'img',src:u,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromURL(u),date:''});
+    }
+    return out;
+  }catch(e){return[];}
+}
+async function filesToPhotos(files){
+  const imgs=[...files].filter(f=>f.type.startsWith('image/'));
+  const out=[];
+  for(const f of imgs.slice(0,120)){
+    const url=URL.createObjectURL(f);
+    const p=await probeImage(url);
+    if(p.ok){state.objUrls.push(url);
+      out.push({id:url,kind:'img',src:url,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFile(f),date:''});}
+    else URL.revokeObjectURL(url);
+  }
+  return out;
+}
+function setPhotos(list,announce=true,entrance=true){
+  state.objUrls.forEach(u=>URL.revokeObjectURL(u));state.objUrls=[];
+  state.photos=list;
+  const n=list.length;
+  $('#count-chip').textContent=n?`${n} 个瞬间`:'';
+  $('#metaCount').innerHTML=n?`共 <b>${n}</b> 幅`:'—';
+  if(state.bgPhoto&&!list.some(p=>p.id===state.bgPhoto.id)){
+    state.bgPhoto=null; /* 原背景照片已不在列表，重新取 */
+    if(state.theme.id==='photo'&&list[0])PB.set(list[0]);
+  }
+  rebuild(entrance);
+  if(announce)toast(`📷 已载入 ${n} 张照片`);
+}
