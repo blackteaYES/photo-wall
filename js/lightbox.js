@@ -7,6 +7,7 @@ function lbContent(p){
     const fill=document.createElement('div');fill.className='fill';
     fill.style.backgroundImage=`url("${p.thumb||p.src}")`;
     const im=new Image();im.className='pic';im.src=p.disp||p.src;im.draggable=false;im.decoding='async';
+    im.decode&&im.decode().catch(()=>{}); /* 提前排异步解码：首绘不再触发同步解码头 */
     ph.append(fill,im);
   }else{
     ph.style.background=`linear-gradient(135deg,${p.g1},${p.g2})`;
@@ -58,7 +59,9 @@ function openLightbox(fig,i){
   }
   state.lb.idx=i;state.lb.open=true;
   document.body.classList.add('lb-open');
-  buildStrip();markStrip();
+  /* 缩略图条 .35s 后才淡入：延后构建，把 40 个节点的布局成本挪出动画起步帧 */
+  clearTimeout(state.lb.stripTimer);
+  state.lb.stripTimer=setTimeout(()=>{if(state.lb.open&&!state.lb.closing){buildStrip();markStrip();}},260);
   const box=fig.querySelector('.ph').getBoundingClientRect();
   lbContent(p);
   const w=lbWrap(),t=lbRect(p),s=lbFitRect(box,t);
@@ -82,9 +85,10 @@ function closeLightbox(){
   const vis=fig&&fig.style.opacity!==''?parseFloat(fig.style.opacity):1;
   const box=fig&&vis>.35?fig.querySelector('.ph').getBoundingClientRect():null;
   const w=lbWrap(),cur=w.getBoundingClientRect();
-  /* 收起期间保持 lb.open：布局动画循环继续挂起，不与收起过渡抢主线程 */
+  /* 收起期间保持 lb.open：布局动画循环继续挂起，不与收起过渡抢主线程；
+     lb-open（背景动画冻结）也要等到收起结束再移除——backdrop-filter 的底图
+     若在收起途中恢复运动，会每帧全屏重算模糊，直接掉帧 */
   state.lb.closing=true;
-  document.body.classList.remove('lb-open');
   if(box&&box.width>4&&cur.width>4){
     const p=state.view[state.lb.idx];
     const s=lbFitRect(box,cur);
@@ -92,6 +96,7 @@ function closeLightbox(){
     w.style.transform=`translate(${(s.left-cur.left).toFixed(1)}px,${(s.top-cur.top).toFixed(1)}px) scale(${(s.width/cur.width).toFixed(4)})`;
     state.lb.closeTimer=setTimeout(()=>{
       lbEl().classList.remove('open','on');
+      document.body.classList.remove('lb-open');
       w.style.transition='none';w.style.transform='';
       state.lb.open=false;state.lb.closing=false;
     },560);
@@ -99,6 +104,7 @@ function closeLightbox(){
     lbEl().classList.remove('on');
     state.lb.closeTimer=setTimeout(()=>{
       lbEl().classList.remove('open');
+      document.body.classList.remove('lb-open');
       w.style.transform='';
       state.lb.open=false;state.lb.closing=false;
     },380);

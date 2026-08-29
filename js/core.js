@@ -13,7 +13,7 @@ const state={
   fe:{rot:0,vel:0,drag:false},
   wv:{cam:0,vel:0,hold:false},
   cinema:{idx:-1,holdT:0},
-  lb:{idx:-1,open:false,closing:false,closeTimer:0},
+  lb:{idx:-1,open:false,closing:false,closeTimer:0,stripTimer:0},
   objUrls:[],
 };
 const tempoMove=hold=>clamp(Math.sqrt(2600/hold)*.02,.012,.036);
@@ -56,6 +56,7 @@ PXM.init=function(){
   this.loop=makeLoop(()=>{
     this.cx+=(this.tx-this.cx)*.04;this.cy+=(this.ty-this.cy)*.04;
     if(Math.abs(this.cx-this.lx)<.001&&Math.abs(this.cy-this.ly)<.001)return; /* 静止时不写样式 */
+    if(document.body.classList.contains('lb-open'))return; /* 预览中不写背景变换：backdrop 底图保持静止，避免全屏重模糊 */
     this.lx=this.cx;this.ly=this.cy;
     $('#blobs').style.transform=`translate(${(this.cx*14).toFixed(1)}px,${(this.cy*10).toFixed(1)}px)`;
     if(state.layout==='ring')
