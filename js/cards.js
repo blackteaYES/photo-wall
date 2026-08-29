@@ -38,8 +38,9 @@ function makeCard(p,i){
   const cap=document.createElement('figcaption');cap.className='cap';
   cap.innerHTML=`<b>${p.title||''}</b>${p.date?`<i>${p.date}</i>`:''}`;
   inner.append(ph,cap);fig.appendChild(inner);
-  /* ownTap 布局自行处理点按（见 js/layouts/registry.js） */
+  /* ownTap 布局自行处理点按（见 js/layouts/registry.js）；编辑模式下点卡片 = 写备注（Ann.click 委托） */
   fig.addEventListener('click',()=>{
+    if(document.body.classList.contains('edit-on'))return;
     const spec=Layouts[state.layout];
     if(!spec||!spec.ownTap)openLightbox(fig,i);
   });
@@ -62,6 +63,7 @@ function fadeOutCards(cb){
 }
 function rebuild(entrance=true){
   Layouts[state.layout].build(entrance);
+  Ann.afterBuild();
 }
 let prevLayout='gallery';
 function setLayout(next){
@@ -78,6 +80,7 @@ function setLayout(next){
     document.body.classList.toggle('lh-nocap',!!sp.noCap);
     scrollTo(0,0);
     sp.build(true);
+    Ann.afterBuild();
     $$('#layoutPop .lp-btn').forEach(b=>b.classList.toggle('on',b.dataset.l===next));
     renderTempo(); /* 布局切换后刷新节奏面板：连续型布局的滑杆语义与取值不同 */
   };

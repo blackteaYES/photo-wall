@@ -340,6 +340,7 @@ body[data-theme=photo] #bgBtn{display:inline-flex}
 }
 #lightbox.on .lb-btn{opacity:1;transform:scale(1)}
 .lb-close{top:20px;right:20px;transition-delay:.25s}
+.lb-notebtn{right:20px;bottom:96px;transition-delay:.32s}
 .lb-bg{top:20px;left:20px;transition-delay:.3s}
 .lb-prev{left:18px;top:50%;margin-top:-23px;transition-delay:.3s}
 .lb-next{right:18px;top:50%;margin-top:-23px;transition-delay:.3s}

@@ -53,11 +53,11 @@ function buildDock(){
     ('webkitdirectory' in document.createElement('input')?$('#folderPicker'):$('#filePicker')).click();
   });
   $('#filePicker').addEventListener('change',async e=>{
-    if(e.target.files.length)setPhotos(await filesToPhotos(e.target.files));
+    if(e.target.files.length)addPhotos(await filesToPhotos(e.target.files));
     e.target.value='';
   });
   $('#folderPicker').addEventListener('change',async e=>{
-    if(e.target.files.length)setPhotos(await filesToPhotos(e.target.files));
+    if(e.target.files.length)addPhotos(await filesToPhotos(e.target.files));
     e.target.value='';
   });
   /* 演示模式导入引导横幅 */
@@ -197,7 +197,7 @@ const closeBgPicker=()=>{$('#bgPicker').classList.remove('open');};
   addEventListener('dragover',e=>e.preventDefault());
   addEventListener('drop',async e=>{
     e.preventDefault();depth=0;document.body.classList.remove('dragover');
-    if(e.dataTransfer.files.length)setPhotos(await filesToPhotos(e.dataTransfer.files));
+    if(e.dataTransfer.files.length)addPhotos(await filesToPhotos(e.dataTransfer.files));
   });
 })();
 

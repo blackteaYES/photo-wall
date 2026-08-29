@@ -19,6 +19,11 @@ function lbRect(p){
   const tw=Math.min(maxW,maxH*ratio),th=tw/ratio;
   return{left:(innerWidth-tw)/2,top:(innerHeight-th)/2-30,width:tw,height:th};
 }
+/* 灯箱标题区（含备注行）；开图/切图/保存备注后共用 */
+function lbCapRender(p,i){
+  const note=Ann.noteOf(p);
+  lbCap().innerHTML=`<b>${p.title||''}</b>${p.date?`<i>${p.date}</i>`:''}<span class="idx">${String(i+1).padStart(2,'0')} — ${String(state.view.length).padStart(2,'0')}</span>${note?`<span class="lb-note">${escHtml(note)}</span>`:''}`;
+}
 /* 起点矩形：卡片区域内取与灯箱同比例的最大内接矩形 →
    飞行全程等比缩放零变形；配合 transform 过渡走合成器，不触发布局重排 */
 function lbFitRect(box,t){
@@ -69,7 +74,7 @@ function openLightbox(fig,i){
   w.getBoundingClientRect();
   w.style.transition='transform .7s cubic-bezier(.16,1,.3,1)';
   w.style.transform='translate(0,0) scale(1)';
-  lbCap().innerHTML=`<b>${p.title||''}</b>${p.date?`<i>${p.date}</i>`:''}<span class="idx">${String(i+1).padStart(2,'0')} — ${String(state.view.length).padStart(2,'0')}</span>`;
+  lbCapRender(p,i);
 }
 function closeLightbox(){
   if(!state.lb.open||state.lb.closing)return;
@@ -115,7 +120,7 @@ function navTo(newIdx,dir){
     w.style.left=t.left+'px';w.style.top=t.top+'px';
     w.style.width=t.width+'px';w.style.height=t.height+'px';
     w.style.transform=`translateX(${dir*54}px)`;w.style.opacity='0';
-    lbCap().innerHTML=`<b>${p.title||''}</b>${p.date?`<i>${p.date}</i>`:''}<span class="idx">${String(state.lb.idx+1).padStart(2,'0')} — ${String(n).padStart(2,'0')}</span>`;
+    lbCapRender(p,state.lb.idx);
     markStrip();
     w.getBoundingClientRect();
     w.style.transition='transform .28s ease, opacity .28s ease';

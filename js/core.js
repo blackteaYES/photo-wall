@@ -138,7 +138,8 @@ function probeImage(src){
     im.src=src;
   });
 }
-function nameFromFile(f){return decodeURIComponent(f.name).replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();}
+function nameFromFile(f){return nameFromFileName(f.name);}
+function nameFromFileName(n){return decodeURIComponent(n).replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();}
 function nameFromURL(u){
   try{const n=decodeURIComponent(new URL(u).pathname.split('/').pop()||'');
     return n.replace(/\.[^.]+$/,'').replace(/[_-]+/g,' ').trim();
@@ -167,21 +168,64 @@ async function loadFromDir(){
     return out;
   }catch(e){return[];}
 }
+/* 上传到 photo-wall 服务器写入 photos/（返回稳定 URL；失败返回 null → 走 blob/IDB 兜底） */
+async function uploadToServer(f){
+  if(!/^https?:$/.test(location.protocol))return null;
+  try{
+    const res=await fetch('upload?name='+encodeURIComponent(f.name),{method:'POST',body:f,headers:{'x-pw-size':String(f.size)}});
+    if(!res.ok)return null;
+    const j=await res.json();
+    return j&&j.ok?new URL('photos/'+encodeURIComponent(j.name),location.href).href:null;
+  }catch(e){return null;}
+}
 async function filesToPhotos(files){
   const imgs=[...files].filter(f=>f.type.startsWith('image/'));
-  const out=[];
+  const out=[];let lost=false;
   for(const f of imgs.slice(0,120)){
-    const url=URL.createObjectURL(f);
+    /* 优先上传到 photos/（永久保存）；失败则 blob + IndexedDB 兜底 */
+    const stable=await uploadToServer(f);
+    const probeSrc=stable||URL.createObjectURL(f);
+    const p=await probeImage(probeSrc);
+    if(!p.ok){if(!stable)URL.revokeObjectURL(probeSrc);continue;}
+    if(stable){
+      out.push({id:stable,kind:'img',src:stable,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFile(f),date:''});
+    }else{
+      lost=true;state.objUrls.push(probeSrc);
+      const key='idb·'+f.name+'·'+f.size+'·'+f.lastModified; /* 同文件稳定键，重导不重复 */
+      IDB.save({id:key,name:f.name,type:f.type,blob:f,addedAt:Date.now()});
+      out.push({id:key,kind:'img',src:probeSrc,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFile(f),date:''});
+    }
+  }
+  if(lost)toast(imgs.length?'⚠ 部分照片未能持久保存（仅本次会话有效）':'⚠ 未能读取图片');
+  return out;
+}
+/* IndexedDB 里的兜底照片 → 重建 objectURL 走同一探测流程 */
+async function loadFromIdb(){
+  const rows=await IDB.all();
+  const out=[];
+  for(const r of rows){
+    const url=URL.createObjectURL(r.blob);
     const p=await probeImage(url);
-    if(p.ok){state.objUrls.push(url);
-      out.push({id:url,kind:'img',src:url,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFile(f),date:''});}
-    else URL.revokeObjectURL(url);
+    if(p.ok){
+      state.objUrls.push(url);
+      out.push({id:r.id,kind:'img',src:url,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFileName(r.name),date:''});
+    }else IDB.remove(r.id);
   }
   return out;
 }
+/* 导入合并：已有真实照片保留（按 id 去重），占位演示图直接替换 */
+function addPhotos(list){
+  if(!list.length)return;
+  const cur=state.photos.some(p=>p.kind==='grad')?[]:state.photos;
+  const seen=new Set(cur.map(p=>p.id));
+  setPhotos([...cur,...list.filter(p=>!seen.has(p.id))]);
+}
 function setPhotos(list,announce=true,entrance=true){
   const ih=document.getElementById('importHint');if(ih)ih.hidden=true;
-  state.objUrls.forEach(u=>URL.revokeObjectURL(u));state.objUrls=[];
+  /* 只回收新列表不再引用的 objectURL（合并导入时保留照片的 blob 仍被引用） */
+  const keep=new Set(list.map(p=>p.src));
+  state.objUrls.forEach(u=>{if(!keep.has(u))URL.revokeObjectURL(u);});
+  state.objUrls=state.objUrls.filter(u=>keep.has(u));
   state.photos=list;
   const n=list.length;
   $('#count-chip').textContent=n?`${n} 个瞬间`:'';

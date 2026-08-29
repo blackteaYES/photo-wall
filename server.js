@@ -1,10 +1,13 @@
-// 极简静态服务器（带目录列表，供照片墙自动读取 photos/），用法: node server.js [端口]
+// 极简静态服务器（带目录列表，供照片墙自动读取 photos/；支持 POST /upload 写入照片），用法: node server.js [端口]
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 
 const ROOT = __dirname;
 const PORT = process.argv[2] || 8137;
+const UPLOAD_DIR = path.join(ROOT, 'photos');
+/* 上传白名单：不含 svg（可作为脚本载体，避免同源 XSS；手动放入 photos/ 仍可展示） */
+const UPLOAD_RE = /\.(jpe?g|png|webp|gif|avif|bmp)$/i;
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.css': 'text/css',
   '.json': 'application/json', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg',
@@ -13,8 +16,35 @@ const MIME = {
   '.mp4': 'video/mp4', '.md': 'text/markdown; charset=utf-8',
 };
 
+/* 重名去重：同名且同大小视为同一张（返回原名），否则追加序号 */
+function uniqueName(name, size) {
+  const ext = path.extname(name), base = path.basename(name, ext);
+  const exist = path.join(UPLOAD_DIR, name);
+  if (fs.existsSync(exist) && fs.statSync(exist).size === size) return { name, kept: true };
+  let n = name, i = 1;
+  while (fs.existsSync(path.join(UPLOAD_DIR, n))) n = `${base} (${i++})${ext}`;
+  return { name: n, kept: false };
+}
+
 http.createServer((req, res) => {
-  const urlPath = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const url = new URL(req.url, 'http://x');
+  const urlPath = decodeURIComponent(url.pathname);
+  /* POST /upload?name=xxx.jpg — 照片写入 photos/（个人局域网工具，无鉴权） */
+  if (req.method === 'POST' && urlPath === '/upload') {
+    let name = path.basename(url.searchParams.get('name') || '').replace(/[\\:*?"<>|\u0000-\u001f]/g, '').trim();
+    if (!name || !UPLOAD_RE.test(name)) { res.writeHead(415); return res.end('仅支持图片文件'); }
+    const size = +(req.headers['x-pw-size'] || 0);
+    fs.mkdir(UPLOAD_DIR, { recursive: true }, () => {
+      const pick = uniqueName(name, size);
+      if (pick.kept) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, name: pick.name, kept: true })); }
+      const out = fs.createWriteStream(path.join(UPLOAD_DIR, pick.name));
+      req.pipe(out);
+      out.on('finish', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, name: pick.name })); });
+      out.on('error', () => { res.writeHead(500); res.end('写入失败'); });
+    });
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); return res.end(); }
   let file = path.join(ROOT, urlPath);
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {

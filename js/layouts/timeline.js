@@ -4,7 +4,7 @@ let stopTlLoop=null,tlS=300,tlCW=180,tlLastT=0;
 function buildTimeline(entrance=true){
   const strip=$('#tlStrip');strip.innerHTML='';
   const W=innerWidth,H=innerHeight;
-  state.view=state.photos;
+  state.view=Ann.orderedView('timeline',state.photos); /* 按标注顺序展示（不动 photos 原数组） */
   const n=state.view.length;if(!n)return;
   tlCW=clamp(W*.2,110,220);
   tlS=clamp(W*.34,230,430);
@@ -27,6 +27,11 @@ function buildTimeline(entrance=true){
     stem.style.height='42px';
     stem.style.top=(i%2? '-42px':'calc(100% + 0px)');
     fig.appendChild(stem);
+    /* 时间节点标签：自定义时间 > 文件名日期，常显备注摘要 */
+    const time=document.createElement('i');time.className='tl-time';
+    time.innerHTML=Ann.tlChip(p);
+    time.classList.toggle('none',!time.innerHTML);
+    fig.appendChild(time);
     strip.appendChild(fig);return fig;
   });
   const tl=state.tl;
@@ -81,6 +86,17 @@ body[data-layout=timeline] #tlWrap{display:block}
   transform:translateX(-50%);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 22%,transparent);
 }
 .card.tl .stem{position:absolute;left:50%;width:1px;background:color-mix(in srgb,var(--text) 30%,transparent);transform:translateX(-50%)}
+.card.tl .tl-time{
+  position:absolute;left:50%;transform:translateX(-50%);z-index:4;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;gap:2px;max-width:150px;
+  padding:4px 9px;border-radius:9px;font-style:normal;text-align:center;
+  background:color-mix(in srgb,var(--dock-bg) 78%,transparent);
+  border:1px solid var(--dock-border);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.card.tl .tl-time.none{display:none}
+.card.tl.up .tl-time{top:calc(100% + 8px)}
+.card.tl.down .tl-time{bottom:calc(100% + 8px)}
+.card.tl .tl-time b{font-size:10.5px;font-weight:600;letter-spacing:.08em;color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.card.tl .tl-time span{font-size:10px;line-height:1.4;opacity:.75;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-all}
 .card.tl.up{transform:translate(var(--x),var(--y)) scale(.86);opacity:.5}
 .card.tl.down{transform:translate(var(--x),var(--y)) scale(.86);opacity:.5}
 .card.tl.on{transform:translate(var(--x),var(--y)) scale(1.06);opacity:1;z-index:5;

@@ -48,9 +48,36 @@
 
 <main id="stage"><div id="wall"></div></main>
 
-<div id="layoutRoot"><!-- 各布局容器由 js/layouts/<id>.js 自注册注入 --></div>
+<div id="layoutRoot"><!-- 各布局容器由 js/layouts/<id>.js 自注册注入 -->
+  <div id="layoutTexts"></div>
+</div>
+
+<div id="editBar" hidden>
+  <button id="ebDone">✓ 完成</button>
+  <button id="ebAddText">＋ 文字</button>
+  <button id="ebReset">↺ 重置本布局</button>
+</div>
+
+<div id="notePop">
+  <div class="np-back"></div>
+  <div class="np-panel">
+    <h3 id="npTitle">✎ 备注</h3>
+    <textarea id="npText" rows="4" placeholder="写点什么…（换行保留）"></textarea>
+    <div id="npTimeRow" hidden><span>时间</span><input id="npTime" placeholder="2026.08.29" aria-label="时间节点"></div>
+    <label class="np-sync"><input type="checkbox" id="npSync">同步这条备注到所有布局</label>
+    <div class="np-actions">
+      <button id="npReset" class="ghost">↺ 重置本卡位置</button>
+      <button id="npSave" class="primary">✓ 保存</button>
+    </div>
+  </div>
+</div>
 
 <nav id="dock">
+  <button class="dk-btn" id="btnEdit" title="编辑模式：拖动照片调整位置 / 写备注 / 加文字" aria-label="编辑模式">
+    <svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.2L16 5a2.1 2.1 0 0 1 3 3L8.2 18.8z"/><path d="M13.5 7.5l3 3" opacity=".55"/></svg>
+    <span class="lb">编辑</span>
+  </button>
+  <span class="dk-sep"></span>
   <button class="dk-btn" id="btnLayout" title="选择布局" aria-label="选择布局">
     <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
     <span class="lb">布局</span>
@@ -120,6 +147,7 @@
   <div class="lb-cap"></div>
   <div id="lbStrip"></div>
   <button class="lb-btn lb-close" title="关闭 (Esc)"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <button class="lb-btn lb-notebtn" title="编辑备注"><svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.2L16 5a2.1 2.1 0 0 1 3 3L8.2 18.8z"/></svg></button>
   <button class="lb-btn lb-bg" title="设为模糊背景（时光画幕主题）"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-9 9"/></svg></button>
   <button class="lb-btn lb-prev" title="上一张"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
   <button class="lb-btn lb-next" title="下一张"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
@@ -139,8 +167,10 @@
 <script src="js/util.js"></script>
 <script src="js/config.js"></script>
 <script src="js/fx.js"></script>
+<script src="js/idb.js"></script>
 <script src="js/core.js"></script>
 <script src="js/cards.js"></script>
+<script src="js/annotate.js"></script>
 <script src="js/layouts/registry.js"></script>
 <script src="js/layouts/gallery.js"></script>
 <script src="js/layouts/masonry.js"></script>

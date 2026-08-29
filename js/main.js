@@ -24,8 +24,11 @@ $$('#layoutPop .lp-btn').forEach(b=>b.classList.toggle('on',b.dataset.l==='galle
 applyTheme('star',false);
 const splashDelay=playSplash();
 setTimeout(async()=>{
-  const fromDir=await loadFromDir();
-  if(fromDir.length)setPhotos(fromDir,false);
+  await IDB.open();
+  const [fromDir,fromIdb]=await Promise.all([loadFromDir(),loadFromIdb()]);
+  const seen=new Set(fromDir.map(p=>p.id));
+  const all=[...fromDir,...fromIdb.filter(p=>!seen.has(p.id))];
+  if(all.length)setPhotos(all,false);
   else{
     setPhotos(PLACEHOLDERS,false);
     showImportHint();
