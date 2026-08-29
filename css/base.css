@@ -110,6 +110,8 @@ body[data-theme=snow] #splash .sp-title{color:#3d5165}
 .icon-btn:hover{transform:translateY(-2px) scale(1.06);background:rgba(255,255,255,.1)}
 .icon-btn svg{width:19px;height:19px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 body.lb-open #topbar{opacity:0;transform:translateY(-12px)}
+/* 预览期间冻结背景动画：灯箱 backdrop-filter 的底图静止后，逐帧重算模糊的开销大降 */
+body.lb-open #blobs .blob,body.lb-open #photoBg .pb{animation-play-state:paused}
 
 /* ============ 编辑部式标题区 ============ */
 #hero{max-width:1440px;margin:0 auto;padding:96px clamp(20px,4vw,56px) 26px}
@@ -314,6 +316,7 @@ body[data-theme=photo] #bgBtn{display:inline-flex}
 .lb-wrap{
   position:fixed;left:0;top:0;overflow:hidden;border-radius:12px;
   box-shadow:0 40px 110px rgba(0,0,0,.6),0 0 0 1px rgba(255,255,255,.09);
+  will-change:transform; /* 开关预览走 transform 过渡，常驻合成层避免首帧提升卡顿 */
 }
 .lb-ph{position:absolute;inset:0}
 .lb-ph .fill{position:absolute;inset:0;background-size:cover;background-position:center}

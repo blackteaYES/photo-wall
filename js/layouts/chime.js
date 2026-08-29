@@ -15,13 +15,14 @@ function buildChime(entrance=true){
     const fig=makeCard(p,i);fig.classList.add('chimec');
     fig.style.width=cw+'px';
     fig.style.height=(cw/dispRatio(p.ratio,.72,1.4))+'px';
-    const sl=Math.round(36+frac(i+5)*(H*.2));
     /* 首尾完整落屏：起点/终点各留出卡宽与边距 */
     const span=Math.max(0,W-cw-W*.08);
     const cx=Math.round(span&&n>1?W*.04+i*(span/(n-1)):W*.04+(span)/2);
-    const cy=Math.round(H*.06+frac(i+9)*H*.1);
+    /* 卡面整体下移：挂点落在视口 15%~30%，吊绳等比加长且上端始终探出屏顶 */
+    const cy=Math.round(H*.15+frac(i+9)*H*.15);
+    const rope=Math.round(cy+20+frac(i+5)*40);
     const cz=Math.round(-160+frac(i+17)*320);
-    fig.style.setProperty('--sl',sl+'px');
+    fig.style.setProperty('--sl',rope+'px');
     fig.style.setProperty('--cx',cx+'px');
     fig.style.setProperty('--cy',cy+'px');
     fig.style.setProperty('--cz',cz+'px');
@@ -61,8 +62,8 @@ function chimeFrame(t){
   const tm=t*.001;
   for(let i=0;i<n;i++){
     const q=chPts[i],el=state.cards[i];
-    /* 阻尼单摆 + 微风驱动 */
-    q.av+=(-q.a*.0026+.00018*Math.sin(tm*q.sp+q.ph))*k;
+    /* 阻尼单摆 + 微风驱动（微风强度跟随节奏档/自定义速度） */
+    q.av+=(-q.a*.0026+.00018*speedMul()*Math.sin(tm*q.sp+q.ph))*k;
     q.av*=Math.pow(.986,k);
     q.a+=q.av*k;
     el.style.setProperty('--ca',q.a.toFixed(4)+'rad');
@@ -74,6 +75,7 @@ registerLayout({
   css:`
 body[data-layout=chime]{overflow:hidden}
 body[data-layout=chime] #stage,body[data-layout=chime] #hero{display:none}
+body[data-layout=chime] #tempo{display:flex}
 #chimeWrap{position:fixed;left:0;right:0;top:0;bottom:0;display:none;perspective:1300px;overflow:hidden}
 body[data-layout=chime] #chimeWrap{display:block}
 #chimes{position:absolute;inset:0;transform-style:preserve-3d}

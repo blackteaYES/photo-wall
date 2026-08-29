@@ -34,7 +34,7 @@ function sphereFrame(t){
   const k=clamp(1,.2,3); /* 星球自转用固定角速度，无需帧率系数细分 */
   if(!sp.drag){
     if(Math.abs(sp.vel)>.0004){sp.rotY+=sp.vel*k;sp.vel*=Math.pow(.94,k);}
-    else sp.rotY+=.0011*k;
+    else sp.rotY+=.0011*speedMul()*k;
     sp.rotX+=(-.18-sp.rotX)*.02*k; /* 缓慢回正俯仰 */
   }
   const cy=Math.cos(sp.rotY),sy=Math.sin(sp.rotY);
@@ -57,6 +57,7 @@ registerLayout({
   css:`
 body[data-layout=sphere]{overflow:hidden}
 body[data-layout=sphere] #stage,body[data-layout=sphere] #hero{display:none}
+body[data-layout=sphere] #tempo{display:flex}
 #sphereWrap{
   position:fixed;left:0;right:0;top:0;bottom:0;display:none;
   perspective:2600px;perspective-origin:50% 46%;touch-action:none;cursor:grab;

@@ -1,6 +1,6 @@
 'use strict';
 /* 波浪海：照片之海向你涌来（对角线波浪），拖拽/滚轮控速，按住冻结便于点按 */
-let stopWvLoop=null,wvCols=7,wvGapZ=520,wvCW=130,wvLastT=0;
+let stopWvLoop=null,wvCols=7,wvGapZ=520,wvCW=130,wvLastT=0,wvT=0;
 function buildWave(entrance=true){
   const box=$('#wave');box.innerHTML='';
   const W=innerWidth;
@@ -26,16 +26,17 @@ function buildWave(entrance=true){
 }
 function waveFrame(t){
   const wv=state.wv,n=state.cards.length;if(!n)return;
-  if(state.lb.open){wvLastT=t;return;}
   const k=clamp((t-wvLastT)/16.667||1,.2,3);wvLastT=t;
+  if(state.lb.open)return;
+  wvT+=k*speedMul()/60; /* 波动相位走累计时间：暂停时涟漪与前进同步冻结 */
   if(!wv.hold){
-    wv.cam+=(3.4+wv.vel)*k;
+    wv.cam+=(3.4*speedMul()+wv.vel)*k;
     wv.vel*=Math.pow(.95,k);
     if(Math.abs(wv.vel)<.01)wv.vel=0;
   }
   const rows=Math.ceil(n/wvCols),D=rows*wvGapZ;
   const amp=Math.min(innerWidth,900)*.04;
-  const tm=t*.0011;
+  const tm=wvT;
   for(let i=0;i<n;i++){
     const el=state.cards[i];
     let z=(+el.dataset.tr)*wvGapZ-wv.cam;
@@ -56,6 +57,7 @@ registerLayout({
   css:`
 body[data-layout=wave]{overflow:hidden}
 body[data-layout=wave] #stage,body[data-layout=wave] #hero{display:none}
+body[data-layout=wave] #tempo{display:flex}
 #waveWrap{
   position:fixed;left:0;right:0;top:0;bottom:0;display:none;
   perspective:820px;perspective-origin:50% 24%;touch-action:none;cursor:grab;overflow:hidden;

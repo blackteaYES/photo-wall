@@ -79,6 +79,7 @@ function setLayout(next){
     scrollTo(0,0);
     sp.build(true);
     $$('#layoutPop .lp-btn').forEach(b=>b.classList.toggle('on',b.dataset.l===next));
+    renderTempo(); /* 布局切换后刷新节奏面板：连续型布局的滑杆语义与取值不同 */
   };
   if(cur.length)fadeOutCards(doSwitch);else doSwitch();
 }

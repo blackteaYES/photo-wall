@@ -86,12 +86,14 @@ function setTempo(v,save=true){
   if(state.layout==='cinema')Cinema.show(state.cinema.idx); /* 刷新进度条节奏 */
 }
 function renderTempo(){
-  const t=$('#tempo');
+  const t=$('#tempo'),cont=CONTINUOUS.includes(state.layout);
   $$('#tempo button[data-v]').forEach(b=>b.classList.toggle('on',b.dataset.v===state.tempo));
   t.classList.toggle('custom',state.tempo==='custom');
   $('#tempoToggle').textContent=state.tempo==='pause'?'▶ 继续':'⏸ 暂停';
-  $('#tempoRange').value=state.holdMs;
-  $('#tempoVal').textContent=(state.holdMs/1000).toFixed(1)+'s';
+  /* 连续型布局没有"停留"概念：滑杆反向映射（右=更快），数值显示速度倍率 */
+  $('#tempoCustomLabel').textContent=cont?'速度':'停留时长';
+  $('#tempoRange').value=cont?8800-state.holdMs:state.holdMs;
+  $('#tempoVal').textContent=cont?'×'+(2600/state.holdMs).toFixed(2):(state.holdMs/1000).toFixed(1)+'s';
 }
 (()=>{
   $('#tempo').addEventListener('click',e=>{
@@ -105,7 +107,7 @@ function renderTempo(){
   });
   $('#tempoToggle').addEventListener('click',()=>setTempo(state.tempo==='pause'?(state.prevTempo||'std'):'pause'));
   $('#tempoRange').addEventListener('input',e=>{
-    state.holdMs=+e.target.value;
+    state.holdMs=CONTINUOUS.includes(state.layout)?8800-(+e.target.value):+e.target.value;
     try{localStorage.setItem('pwHold',state.holdMs);}catch(err){}
     renderTempo();
   });

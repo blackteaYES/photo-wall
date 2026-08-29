@@ -13,11 +13,19 @@ const state={
   fe:{rot:0,vel:0,drag:false},
   wv:{cam:0,vel:0,hold:false},
   cinema:{idx:-1,holdT:0},
-  lb:{idx:-1,open:false},
+  lb:{idx:-1,open:false,closing:false,closeTimer:0},
   objUrls:[],
 };
 const tempoMove=hold=>clamp(Math.sqrt(2600/hold)*.02,.012,.036);
 const tempoCfg=()=>state.tempo==='custom'?{hold:state.holdMs,move:tempoMove(state.holdMs)}:(TEMPOS[state.tempo]||TEMPOS.std);
+/* 连续运动型布局（星球/螺旋塔/时光隧道/波浪海/风铃/漂浮星群）：
+   与轮播布局共用节奏档与自定义停留时长，时长越长动得越慢（2600ms 为基准 1×） */
+const CONTINUOUS=['sphere','helix','tunnel','wave','chime','float'];
+const speedMul=()=>state.tempo==='pause'?0
+  :state.tempo==='slow'?.55
+  :state.tempo==='fast'?1.8
+  :state.tempo==='custom'?clamp(2600/state.holdMs,.3,3.3)
+  :1;
 const RING_P=2600,ringScale=e=>.6+.44*e; /* 透视距离与景深缩放曲线（半径求解与渲染共用） */
 
 /* ================= 顶栏提示 ================= */

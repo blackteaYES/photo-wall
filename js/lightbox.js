@@ -6,7 +6,7 @@ function lbContent(p){
   if(p.kind==='img'){
     const fill=document.createElement('div');fill.className='fill';
     fill.style.backgroundImage=`url("${p.thumb||p.src}")`;
-    const im=new Image();im.className='pic';im.src=p.disp||p.src;im.draggable=false;
+    const im=new Image();im.className='pic';im.src=p.disp||p.src;im.draggable=false;im.decoding='async';
     ph.append(fill,im);
   }else{
     ph.style.background=`linear-gradient(135deg,${p.g1},${p.g2})`;
@@ -18,6 +18,14 @@ function lbRect(p){
   const ratio=clamp(p.ratio||1,.5,2.6);
   const tw=Math.min(maxW,maxH*ratio),th=tw/ratio;
   return{left:(innerWidth-tw)/2,top:(innerHeight-th)/2-30,width:tw,height:th};
+}
+/* 起点矩形：卡片区域内取与灯箱同比例的最大内接矩形 →
+   飞行全程等比缩放零变形；配合 transform 过渡走合成器，不触发布局重排 */
+function lbFitRect(box,t){
+  const rr=t.width/t.height;
+  let w=box.width,h=box.height;
+  if(w>0&&h>0){if(w/h>rr)w=h*rr;else h=w/rr;}
+  return{left:box.left+(box.width-w)/2,top:box.top+(box.height-h)/2,width:w,height:h};
 }
 function buildStrip(){
   const strip=lbStrip();strip.innerHTML='';
@@ -40,46 +48,59 @@ function markStrip(){
 }
 function openLightbox(fig,i){
   const p=state.view[i];if(!p)return;
+  if(state.lb.closing){ /* 收起动画未结束又打开：取消收起定时器，避免类名被误移除 */
+    clearTimeout(state.lb.closeTimer);state.lb.closing=false;
+  }
   state.lb.idx=i;state.lb.open=true;
   document.body.classList.add('lb-open');
   buildStrip();markStrip();
-  const r=fig.querySelector('.ph').getBoundingClientRect();
+  const box=fig.querySelector('.ph').getBoundingClientRect();
   lbContent(p);
-  const w=lbWrap();
+  const w=lbWrap(),t=lbRect(p),s=lbFitRect(box,t);
+  /* 定格在最终矩形，起点用 transform 表达（等比 scale + 平移） */
   w.style.transition='none';
-  w.style.left=r.left+'px';w.style.top=r.top+'px';
-  w.style.width=r.width+'px';w.style.height=r.height+'px';
-  w.style.borderRadius='12px';
-  lbEl().classList.add('open');lbEl().getBoundingClientRect();
-  lbEl().classList.add('on');
-  const t=lbRect(p);
-  w.style.transition='left .7s cubic-bezier(.16,1,.3,1),top .7s cubic-bezier(.16,1,.3,1),width .7s cubic-bezier(.16,1,.3,1),height .7s cubic-bezier(.16,1,.3,1)';
   w.style.left=t.left+'px';w.style.top=t.top+'px';
   w.style.width=t.width+'px';w.style.height=t.height+'px';
   w.style.borderRadius='14px';
+  w.style.transformOrigin='0 0';
+  w.style.transform=`translate(${(s.left-t.left).toFixed(1)}px,${(s.top-t.top).toFixed(1)}px) scale(${(s.width/t.width).toFixed(4)})`;
+  lbEl().classList.add('open');lbEl().getBoundingClientRect();
+  lbEl().classList.add('on');
+  w.getBoundingClientRect();
+  w.style.transition='transform .7s cubic-bezier(.16,1,.3,1)';
+  w.style.transform='translate(0,0) scale(1)';
   lbCap().innerHTML=`<b>${p.title||''}</b>${p.date?`<i>${p.date}</i>`:''}<span class="idx">${String(i+1).padStart(2,'0')} — ${String(state.view.length).padStart(2,'0')}</span>`;
 }
 function closeLightbox(){
-  if(!state.lb.open)return;
+  if(!state.lb.open||state.lb.closing)return;
   const fig=state.cards[state.lb.idx];
   const vis=fig&&fig.style.opacity!==''?parseFloat(fig.style.opacity):1;
-  const r=fig&&vis>.35?fig.querySelector('.ph').getBoundingClientRect():null;
-  state.lb.open=false;
+  const box=fig&&vis>.35?fig.querySelector('.ph').getBoundingClientRect():null;
+  const w=lbWrap(),cur=w.getBoundingClientRect();
+  /* 收起期间保持 lb.open：布局动画循环继续挂起，不与收起过渡抢主线程 */
+  state.lb.closing=true;
   document.body.classList.remove('lb-open');
-  const w=lbWrap();
-  if(r&&r.width>4){
-    w.style.transition='left .55s cubic-bezier(.4,0,.2,1),top .55s cubic-bezier(.4,0,.2,1),width .55s cubic-bezier(.4,0,.2,1),height .55s cubic-bezier(.4,0,.2,1)';
-    w.style.left=r.left+'px';w.style.top=r.top+'px';
-    w.style.width=r.width+'px';w.style.height=r.height+'px';
-    w.style.borderRadius='12px';
-    setTimeout(()=>lbEl().classList.remove('open','on'),560);
+  if(box&&box.width>4&&cur.width>4){
+    const p=state.view[state.lb.idx];
+    const s=lbFitRect(box,cur);
+    w.style.transition='transform .55s cubic-bezier(.4,0,.2,1)';
+    w.style.transform=`translate(${(s.left-cur.left).toFixed(1)}px,${(s.top-cur.top).toFixed(1)}px) scale(${(s.width/cur.width).toFixed(4)})`;
+    state.lb.closeTimer=setTimeout(()=>{
+      lbEl().classList.remove('open','on');
+      w.style.transition='none';w.style.transform='';
+      state.lb.open=false;state.lb.closing=false;
+    },560);
   }else{
     lbEl().classList.remove('on');
-    setTimeout(()=>lbEl().classList.remove('open'),380);
+    state.lb.closeTimer=setTimeout(()=>{
+      lbEl().classList.remove('open');
+      w.style.transform='';
+      state.lb.open=false;state.lb.closing=false;
+    },380);
   }
 }
 function navTo(newIdx,dir){
-  if(!state.lb.open)return;
+  if(!state.lb.open||state.lb.closing)return;
   const n=state.view.length;if(!n)return;
   const w=lbWrap();
   w.style.transition='transform .18s ease, opacity .18s ease';

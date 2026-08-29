@@ -27,7 +27,7 @@ function helixFrame(t){
   const k=clamp(1,.2,3),tm=t*.001;
   if(!hx.drag){
     if(Math.abs(hx.vel)>.0004){hx.rot+=hx.vel*k;hx.vel*=Math.pow(.93,k);}
-    else hx.rot+=.0032*k;
+    else hx.rot+=.0032*speedMul()*k;
   }
   for(let i=0;i<n;i++){
     const el=state.cards[i];
@@ -48,6 +48,7 @@ registerLayout({
   css:`
 body[data-layout=helix]{overflow:hidden}
 body[data-layout=helix] #stage,body[data-layout=helix] #hero{display:none}
+body[data-layout=helix] #tempo{display:flex}
 #helixWrap{
   position:fixed;left:0;right:0;top:0;bottom:0;display:none;
   perspective:2400px;perspective-origin:50% 46%;touch-action:none;cursor:grab;

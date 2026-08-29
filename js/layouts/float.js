@@ -1,6 +1,6 @@
 'use strict';
 /* 漂浮星群：失重漂浮 + 指针视差 */
-let stopFlLoop=null,flPts=[];
+let stopFlLoop=null,flPts=[],flT=0,flLastT=0;
 function buildFloat(entrance=true){
   const box=$('#floatScene');box.innerHTML='';
   const W=innerWidth,H=innerHeight;
@@ -28,9 +28,11 @@ function buildFloat(entrance=true){
   if(!stopFlLoop)stopFlLoop=makeLoop(t=>floatFrame(t));
 }
 function floatFrame(t){
+  const k=clamp((t-flLastT)/16.667||1,.2,3);flLastT=t;
   const n=state.cards.length;if(!n)return;
   if(state.lb.open)return;
-  const tm=t*.001,px=PXM.cx||0,py=PXM.cy||0;
+  flT+=k*speedMul()/60; /* 漂浮相位走累计时间：暂停时漂移冻结，视差仍可用 */
+  const tm=flT,px=PXM.cx||0,py=PXM.cy||0;
   for(let i=0;i<n;i++){
     const q=flPts[i],el=state.cards[i];
     const pf=clamp(1.5-q.z/400,.4,1.9);
@@ -49,6 +51,7 @@ registerLayout({
   css:`
 body[data-layout=float]{overflow:hidden}
 body[data-layout=float] #stage,body[data-layout=float] #hero{display:none}
+body[data-layout=float] #tempo{display:flex}
 #floatWrap{position:fixed;left:0;right:0;top:0;bottom:0;display:none;perspective:2000px}
 body[data-layout=float] #floatWrap{display:block}
 #floatScene{position:absolute;inset:0;transform-style:preserve-3d}

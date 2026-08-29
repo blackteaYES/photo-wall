@@ -32,7 +32,7 @@ function tunnelFrame(t){
   if(state.lb.open)return;
   const k=clamp(1,.2,3);
   if(!tn.hold){ /* 按住时冻结穿行：保证点按命中 */
-    tn.cam+=(1.7+tn.vel)*k;
+    tn.cam+=(1.7*speedMul()+tn.vel)*k;
     tn.vel*=Math.pow(.94,k);
     if(Math.abs(tn.vel)<.01)tn.vel=0;
   }
@@ -55,6 +55,7 @@ registerLayout({
   css:`
 body[data-layout=tunnel]{overflow:hidden}
 body[data-layout=tunnel] #stage,body[data-layout=tunnel] #hero{display:none}
+body[data-layout=tunnel] #tempo{display:flex}
 #tunnelWrap{
   position:fixed;left:0;right:0;top:0;bottom:0;display:none;
   perspective:1300px;perspective-origin:50% 50%;touch-action:none;cursor:grab;
