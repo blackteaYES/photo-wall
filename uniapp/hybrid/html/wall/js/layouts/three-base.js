@@ -28,15 +28,36 @@ const T3={
       G.camera.aspect=w/h;G.camera.updateProjectionMatrix();
     }
   },
-  /* 照片纹理：disp 优先，长边压到 512（移动端 GPU 友好），加载完成回调解码 */
+  /* 照片纹理：disp 优先，长边压到 512（移动端 GPU 友好），加载完成回调解码。
+     crossOrigin=anonymous：跨源照片（App 壳指向局域网服务器）必须带 CORS 授权，
+     否则 WebGL 拒绝上传像素 → 只剩材质底色（深色场景里等于隐形）。
+     渐变占位卡（演示模式）绘出彩色渐变+emoji 纹理。
+     白边相框烘焙进纹理：深色场景里照片轮廓清晰 */
   loadTex(p,onReady){
+    /* 渐变占位卡（演示模式）：直接绘彩色渐变+emoji 纹理 */
+    if(p.kind==='grad'){
+      const c=document.createElement('canvas');
+      c.width=256;c.height=192;
+      const g=c.getContext('2d');
+      const gr=g.createLinearGradient(0,0,c.width,c.height);
+      gr.addColorStop(0,p.g1||'#334155');gr.addColorStop(1,p.g2||'#64748b');
+      g.fillStyle=gr;g.fillRect(0,0,c.width,c.height);
+      if(p.emoji){g.font='96px serif';g.textAlign='center';g.textBaseline='middle';g.fillText(p.emoji,128,100);}
+      const tex0=new THREE.CanvasTexture(c);
+      tex0.encoding=THREE.sRGBEncoding;
+      onReady(tex0,4/3);
+      return;
+    }
     const im=new Image();
+    im.crossOrigin='anonymous';
     im.onload=()=>{
       const s=Math.min(1,512/Math.max(im.naturalWidth,im.naturalHeight));
       const c=document.createElement('canvas');
-      c.width=Math.max(2,Math.round(im.naturalWidth*s));
-      c.height=Math.max(2,Math.round(im.naturalHeight*s));
-      c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+      c.width=Math.max(2,Math.round(im.naturalWidth*s)+10);
+      c.height=Math.max(2,Math.round(im.naturalHeight*s)+10);
+      const g=c.getContext('2d');
+      g.fillStyle='#f7f3ea';g.fillRect(0,0,c.width,c.height);
+      g.drawImage(im,5,5,c.width-10,c.height-10);
       const tex=new THREE.CanvasTexture(c);
       tex.encoding=THREE.sRGBEncoding;
       tex.anisotropy=4;
@@ -44,9 +65,9 @@ const T3={
     };
     im.src=p.mid||p.disp||p.src;
   },
-  /* 照片平面：携带 userData.idx，等待纹理（先给占位深色）；双面材质保证任意视角可见可点 */
+  /* 照片平面：携带 userData.idx，等待纹理（先给可辨的占位色）；双面材质保证任意视角可见可点 */
   photoPlane(G,p,idx,w,h){
-    const mat=new THREE.MeshBasicMaterial({color:0x101424,side:THREE.DoubleSide});
+    const mat=new THREE.MeshBasicMaterial({color:0x39466b,side:THREE.DoubleSide});
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(w,h),mat);
     mesh.userData.idx=idx;
     T3.loadTex(p,tex=>{

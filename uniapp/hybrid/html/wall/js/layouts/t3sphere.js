@@ -9,7 +9,7 @@ function buildT3s(){
   Ss.rotY=0;Ss.rotX=0;Ss.velY=0;Ss.velX=0;
   const starColor=new THREE.Color(state.theme.accent||'#bfd0ff');
   T3s.scene.add(T3.stars(360,1500,starColor.getHex(),7));
-  const R=880,ga=Math.PI*(3-Math.sqrt(5));
+  const R=720,ga=Math.PI*(3-Math.sqrt(5));
   for(let k=0;k<n;k++){
     const p=state.view[k];
     const y=1-(k+.5)/n*2,r=Math.sqrt(Math.max(0,1-y*y)),th=ga*k;

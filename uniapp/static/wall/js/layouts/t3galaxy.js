@@ -14,7 +14,7 @@ function buildT3g(){
   for(let k=0;k<n;k++){
     const p=state.view[k],arm=k%arms;
     const t=k/n,r=130+t*760,a=r*.02*turns*6.283/Math.max(1,turns)+arm*Math.PI+(t*turns*6.283);
-    const mesh=T3.photoPlane(Gx,p,k,120,84);
+    const mesh=T3.photoPlane(Gx,p,k,170,118);
     mesh.position.set(Math.cos(a)*r,(Math.random()-.5)*70,Math.sin(a)*r);
     mesh.lookAt(0,0,0);
     Gx.group.add(mesh);
