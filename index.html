@@ -91,7 +91,15 @@
   <div class="np-panel">
     <h3 id="npTitle">✎ 备注</h3>
     <textarea id="npText" rows="4" placeholder="写点什么…（换行保留）"></textarea>
-    <div id="npTimeRow" hidden><span>时间</span><input id="npTime" placeholder="2026.08.29" aria-label="时间节点"></div>
+    <div id="npTimeRow" hidden><span>时间</span>
+      <input id="npTime" placeholder="2026.08.29" aria-label="时间节点">
+      <button id="npCal" title="选择日期" type="button">📅</button>
+      <input type="date" id="npDate" aria-label="选择日期">
+    </div>
+    <div id="npQuick" hidden>
+      <button type="button" data-t="today">今天</button>
+      <button type="button" data-t="yesterday">昨天</button>
+    </div>
     <label class="np-sync"><input type="checkbox" id="npSync">同步这条备注到所有布局</label>
     <div class="np-actions">
       <button id="npSave" class="primary">✓ 保存</button>

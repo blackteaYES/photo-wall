@@ -32,6 +32,7 @@ const SWAP_POKE={
 const Ann={
   data:{layouts:{}},lsKey:'pwAnn_v1',saveT:0,hist:[],hi:-1,
   pk:null,noteTarget:null,_grace:0,_tiltCard:null,
+  fmtDate(d){return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');},
 
   /* ---------- 存储（同步写：备注等小数据，避免防抖窗口内刷新丢失） ---------- */
   load(){
@@ -138,8 +139,9 @@ const Ann={
      做预览（模拟位置替换），移开则滑回；落在目标上松手=交换生效并持久化。
      按在空白处：交给布局自身手势（旋转/摇晃/控速）；点按：打开灯箱预览。 */
   pickGrace(){return performance.now()-this._grace<350;},
-  glide(el,tx,ty,ms=380){ /* 带过渡地设置 translate；tx=null 表示归位 */
-    el.style.transition=`transform ${ms}ms cubic-bezier(.22,.9,.3,1)`;
+  glide(el,tx,ty,ms=380){ /* 带过渡地设置 translate；tx=null 表示归位。过渡走 translate 属性：
+    与 transform 自动复合，且不被帧循环每帧重写的 transform 打断（避免重新瞄准的卡顿） */
+    el.style.transition=`translate ${ms}ms cubic-bezier(.22,.9,.3,1)`;
     el.style.translate=tx===null?'':tx.toFixed(1)+'px '+ty.toFixed(1)+'px';
     clearTimeout(el.__glideT);
     el.__glideT=setTimeout(()=>{el.style.transition='';},ms+60);
@@ -243,22 +245,23 @@ const Ann={
             return;
           }
           const A=card,B=pk.target;
-          /* 其余布局槽位与比例无关：临时过渡 + 交换定位变量/槽位映射，两卡滑入对方位置 */
-          [A,B].forEach(el=>el.style.transition='transform .55s cubic-bezier(.22,.9,.3,1)');
-          [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
-          [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
-          A.dataset.i=j;B.dataset.i=i;
-          ['--x','--y','--a','--tilt','--w','--sl','--cx','--cy','--cz'].forEach(v=>{
-            const va=A.style.getPropertyValue(v),vb=B.style.getPropertyValue(v);
-            if(va||vb){A.style.setProperty(v,vb);B.style.setProperty(v,va);}
-          });
-          const za=A.style.zIndex,zb=B.style.zIndex;
-          A.style.zIndex=zb;B.style.zIndex=za;
-          A.style.translate='';B.style.translate='';
-          SWAP_POKE[lid]&&SWAP_POKE[lid]();
-          this.bucket(lid).order=state.view.map(x=>x.id);
-          this.save();this.commit();
-          setTimeout(()=>{[A,B].forEach(el=>el.style.transition='');},620);
+          const rb=B.getBoundingClientRect();
+          const b0x=rb.x+rb.width/2,b0y=rb.y+rb.height/2;
+          /* 滑动动效走 translate 属性过渡（基座 transform 由帧循环持有，互不重瞄准）：
+             A 滑向 B 的槽位，B 滑向 A 的原位；动画结束再交换数据，交换瞬间画面一致零跳变 */
+          [A,B].forEach(el=>el.style.transition='translate .5s cubic-bezier(.22,.9,.3,1)');
+          A.style.translate=(b0x-pk.a0x).toFixed(1)+'px '+(b0y-pk.a0y).toFixed(1)+'px';
+          B.style.translate=(pk.a0x-b0x).toFixed(1)+'px '+(pk.a0y-b0y).toFixed(1)+'px';
+          setTimeout(()=>{
+            [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
+            [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
+            A.dataset.i=j;B.dataset.i=i;
+            this.bucket(lid).order=state.view.map(x=>x.id);
+            A.style.translate='';B.style.translate='';
+            [A,B].forEach(el=>el.style.transition='');
+            SWAP_POKE[lid]&&SWAP_POKE[lid]();
+            this.save();this.commit();
+          },540);
           toast('⇄ 已交换位置');
           return;
         }
@@ -397,6 +400,7 @@ const Ann={
     $('#npText').value=b.notes[p.id]||'';
     const showTime=state.layout==='timeline';
     $('#npTimeRow').hidden=!showTime;
+    $('#npQuick').hidden=!showTime;
     $('#npTime').value=showTime?(b.times[p.id]||''):'';
     $('#npSync').checked=false;
     $('#notePop').classList.add('open');
@@ -506,6 +510,22 @@ Ann.load();
   $('#npText').addEventListener('keydown',e=>{
     if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();Ann.notePopSave();} /* Enter 直接保存，Shift+Enter 换行 */
   });
+  /* 时间：日历选择 + 今天/昨天快选 + 手填三合一 */
+  $('#npCal').addEventListener('click',()=>{
+    const d=$('#npDate');
+    try{d.showPicker&&d.showPicker();}catch(err){}
+  });
+  $('#npDate').addEventListener('change',e=>{
+    if(!e.target.value)return;
+    const [y,m,dd]=e.target.value.split('-');
+    $('#npTime').value=`${y}.${m}.${dd}`;
+  });
+  $('#npQuick').addEventListener('click',e=>{
+    const b=e.target.closest('button[data-t]');if(!b)return;
+    const d=new Date();
+    if(b.dataset.t==='yesterday')d.setDate(d.getDate()-1);
+    $('#npTime').value=Ann.fmtDate(d);
+  });
   document.addEventListener('pointerdown',e=>Ann.down(e),true);
   document.addEventListener('pointermove',e=>Ann.move(e),true);
   document.addEventListener('pointermove',e=>Ann.tilt(e));
@@ -611,6 +631,15 @@ Ann.load();
   flex:1;height:32px;padding:0 10px;border-radius:10px;background:rgba(255,255,255,.06);
   border:1px solid var(--dock-border);color:var(--text);font:inherit;font-size:12.5px;outline:none}
 #npTime:focus{border-color:var(--accent)}
+#npTimeRow{position:relative}
+#npCal{flex:none;width:32px;height:32px;border-radius:10px;font-size:14px;transition:background .2s}
+#npCal:hover{background:rgba(255,255,255,.1)}
+#npDate{position:absolute;left:0;bottom:0;width:1px;height:1px;opacity:0;border:0;padding:0;pointer-events:none}
+.np-quick{display:flex;gap:6px;margin-top:8px}
+.np-quick[hidden]{display:none}
+.np-quick button{height:24px;padding:0 11px;border-radius:999px;font-size:11.5px;opacity:.8;
+  box-shadow:inset 0 0 0 1px var(--dock-border);transition:opacity .2s,background .2s}
+.np-quick button:hover{opacity:1;background:rgba(255,255,255,.08)}
 .np-sync{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12px;opacity:.85;cursor:pointer}
 .np-sync input{accent-color:var(--accent)}
 .np-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:14px}
