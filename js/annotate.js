@@ -9,8 +9,10 @@
 const SWAP_LAYOUTS=['gallery','masonry','hex','fan','desk','ring','cover','ferris','sphere','helix','tunnel','wave','chime','float'];
 /* 紧凑排布布局：槽位大小由照片比例决定，交换后必须重建排布（FLIP 动画过渡） */
 const PACK_LAYOUTS=['gallery','masonry','hex'];
-/* 触屏为主的设备（手机）：可滚动布局用长按拾起，直接滑动=滚动页面 */
-const TOUCH_PRIMARY=matchMedia('(pointer:coarse)').matches;
+/* 触屏为主的设备（手机）：可滚动布局用长按拾起，直接滑动=滚动页面。
+   判定加固：部分安卓浏览器 pointer:coarse 判定异常，补充「可触摸但无精确指针」 */
+const TOUCH_PRIMARY=matchMedia('(pointer:coarse)').matches
+  ||(navigator.maxTouchPoints>0&&!matchMedia('(pointer:fine)').matches);
 const TILT_LAYOUTS=['gallery','masonry','hex','fan'];           /* 悬停 3D 倾斜 */
 /* 拖拽开始时清掉布局自身的拖拽状态（布局文件零改动的前提） */
 const GESTURE_CLEAN={
@@ -543,6 +545,7 @@ Ann.load();
     if(b.dataset.t==='yesterday')d.setDate(d.getDate()-1);
     $('#npTime').value=Ann.fmtDate(d);
   });
+  if(TOUCH_PRIMARY)document.documentElement.dataset.touch='1';
   document.addEventListener('pointerdown',e=>Ann.down(e),true);
   document.addEventListener('pointermove',e=>Ann.move(e),true);
   document.addEventListener('pointermove',e=>Ann.tilt(e));
@@ -567,6 +570,15 @@ Ann.load();
   const st=document.createElement('style');
   st.id='ann-css';
   st.textContent=`
+/* 手机上卡片拖拽=排版：卡片不声明 touch-action 限制（直接滑动=滚动页面），
+   长按拾起后由 touchmove preventDefault 接管；同时抑制 iOS 长按呼出图片面板 */
+.card{-webkit-touch-callout:none}
+/* 触屏设备：图片元素对系统长按命中「隐身」——安卓系浏览器长按 http 地址的
+   图片会弹原生菜单（保存/新标签，部分浏览器无法用 contextmenu 阻止），
+   data URL 与普通地址行为又不同（这就是同布局有的弹有的不弹）。
+   手指下不再是 img 元素后，任何浏览器的长按菜单都无从触发；
+   拖拽/点按/悬停缩放都绑定在卡片层，不受影响 */
+[data-touch] .card .ph img.pic{pointer-events:none}
 /* 3D 容器平面拦截点击：preserve-3d 容器（inset:0 的透明平面）会挡住 z<0 卡片的
    命中射线——容器全部放行事件，卡片自身保持可点（外层 wrap 的手势不受影响） */
 #ring,#sphere,#helix,#tunnel,#wave,#chimes,#floatScene,#cover{pointer-events:none}
