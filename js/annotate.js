@@ -549,6 +549,11 @@ Ann.load();
   document.addEventListener('pointerup',e=>Ann.up(e),true);
   document.addEventListener('pointerup',e=>Ann.up2(e),true);
   document.addEventListener('pointercancel',()=>Ann.cancelPk(),true);
+  /* 长按呼出菜单抑制：手机浏览器长按图片会弹系统菜单（保存/新标签打开），
+     直接打断长按拖拽——触屏设备照片一律不弹；桌面仅拖拽进行中抑制（保留右键菜单） */
+  document.addEventListener('contextmenu',e=>{
+    if(e.target.closest&&e.target.closest('.card')&&(TOUCH_PRIMARY||(Ann.pk&&Ann.pk.picked)))e.preventDefault();
+  });
   /* 长按拾起后锁住页面滚动：触摸移动被 preventDefault，滚动只在未拾起时可用 */
   document.addEventListener('touchmove',e=>{if(Ann.pk&&Ann.pk.picked)e.preventDefault();},{passive:false});
   document.addEventListener('click',e=>Ann.click(e),true);
@@ -566,6 +571,10 @@ Ann.load();
    命中射线——容器全部放行事件，卡片自身保持可点（外层 wrap 的手势不受影响） */
 #ring,#sphere,#helix,#tunnel,#wave,#chimes,#floatScene,#cover{pointer-events:none}
 .card{pointer-events:auto;-webkit-touch-callout:none}
+.card img{-webkit-user-drag:none}
+/* 布局文字：非编辑态不参与长按选择（部分浏览器长按会弹选择菜单） */
+.ann-text{user-select:none;-webkit-user-select:none}
+.ann-text[contenteditable="true"]{user-select:text;-webkit-user-select:text}
 /* 全屏布局容器无滚动空间：触摸手势不交给浏览器（可滚动布局的手指滑动留给页面滚动） */
 .ly-layer{touch-action:none}
 /* 长按拾起与交换目标高亮 */
