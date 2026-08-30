@@ -547,6 +547,8 @@ Ann.load();
    命中射线——容器全部放行事件，卡片自身保持可点（外层 wrap 的手势不受影响） */
 #ring,#sphere,#helix,#tunnel,#wave,#chimes,#floatScene,#cover{pointer-events:none}
 .card{pointer-events:auto}
+/* 手机上卡片拖拽=排版，不与页面滚动抢手势：滚动改用卡片间的空白区域 */
+#wall .card,.ly-layer{touch-action:none}
 /* 长按拾起与交换目标高亮 */
 .card.ann-pick{z-index:2000 !important;cursor:grabbing;
   filter:drop-shadow(0 22px 34px rgba(0,0,0,.45));transition:none}

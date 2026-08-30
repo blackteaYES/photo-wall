@@ -417,7 +417,9 @@ body.dragover #dropHint{display:grid}
   .lb-cap{bottom:92px}
   .lb-thumb{height:42px}
   #hero .sub{letter-spacing:.18em}
-  #tempo{left:auto;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));justify-content:flex-end;max-width:calc(100vw - 90px)}
+  #tempo{left:auto;right:10px;bottom:calc(80px + env(safe-area-inset-bottom));justify-content:flex-end;max-width:calc(100vw - 190px)}
+  #annTools{bottom:calc(80px + env(safe-area-inset-bottom))}
+  #resetPop{bottom:calc(154px + env(safe-area-inset-bottom));max-width:calc(100vw - 28px)}
   #tempoCustom{justify-content:center}
   #bgBtn{top:64px;right:12px}
   #layoutPop .grid{grid-template-columns:repeat(3,1fr)}
