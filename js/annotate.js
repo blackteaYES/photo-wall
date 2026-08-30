@@ -122,26 +122,32 @@ const Ann={
     if(state.lb.open){const p=state.view[state.lb.idx];if(p&&typeof lbCapRender==='function')lbCapRender(p,state.lb.idx);}
   },
 
-  /* ---------- 长按拾起拖拽 ---------- */
+  /* ---------- 卡片拖拽=排版（按住即拖，无长按） ----------
+     按在卡片上：拖动即交换/挪动/换序（按布局类型），并持久化；
+     按在空白处：交给布局自身手势（旋转/摇晃/控速）；
+     点按（几乎不拖）：打开灯箱预览。 */
   pickGrace(){return performance.now()-this._grace<350;},
   down(e){
     const txt=e.target.closest&&e.target.closest('.ann-text');
     if(txt){this.textDown(e,txt);return;}
     if(e.target.closest&&e.target.closest('.ann-del'))return; /* 删除交给 up */
     const card=e.target.closest&&e.target.closest('.card');
-    if(!card||!card.closest('#wall,#layoutRoot'))return;
+    if(!card||!card.closest('#wall,#layoutRoot'))return; /* 空白处：布局手势 */
     if(state.layout==='cinema')return;
-    /* 不拦截：快速拖动/点按仍由布局自身处理，静置 300ms 才拾起 */
-    this.pk={card,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,tot:0,picked:false,
-      timer:setTimeout(()=>this.pickup(),500),mode:null,p:null,dx:0,dy:0,target:null,from:-1,tSlot:-1};
+    const p=state.view[+card.dataset.i];if(!p)return;
+    const mode=state.layout==='timeline'?'timeline':SWAP_LAYOUTS.includes(state.layout)?'swap':FREE_LAYOUTS.includes(state.layout)?'free':null;
+    if(!mode)return;
+    e.stopPropagation(); /* 卡片优先于布局手势：容器收不到这枚按下 */
+    this.pk={card,mode,lid:state.layout,p,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,
+      tot:0,picked:false,dx:0,dy:0,target:null,from:+card.dataset.i,tSlot:+card.dataset.i};
   },
   move(e){
     const pk=this.pk;if(!pk)return;
     const ix=e.clientX-pk.lx,iy=e.clientY-pk.ly;
     pk.lx=e.clientX;pk.ly=e.clientY;pk.tot+=Math.abs(ix)+Math.abs(iy);
     if(!pk.picked){
-      if(pk.tot>8){clearTimeout(pk.timer);this.pk=null;} /* 已经变成布局手势：放弃拾起 */
-      return;
+      if(pk.tot>8)this.pickup();
+      if(!pk.picked)return;
     }
     e.stopPropagation();e.preventDefault();
     if(pk.mode==='free'){
@@ -164,29 +170,23 @@ const Ann={
   },
   pickup(){
     const pk=this.pk;if(!pk||pk.picked)return;
-    const lid=state.layout;
-    const mode=lid==='timeline'?'timeline':SWAP_LAYOUTS.includes(lid)?'swap':FREE_LAYOUTS.includes(lid)?'free':null;
-    if(!mode){this.pk=null;return;}
-    const p=state.view[+pk.card.dataset.i];
-    if(!p){this.pk=null;return;}
-    pk.picked=true;pk.p=p;pk.lid=lid;pk.mode=mode;pk.from=+pk.card.dataset.i;pk.tSlot=pk.from;
-    GESTURE_CLEAN[lid]&&GESTURE_CLEAN[lid]();
-    if(mode==='free'){
-      const m=this.bucket(lid).moves[p.id]||{dx:0,dy:0};
+    GESTURE_CLEAN[pk.lid]&&GESTURE_CLEAN[pk.lid]();
+    if(pk.mode==='free'){
+      const m=this.bucket(pk.lid).moves[pk.p.id]||{dx:0,dy:0};
       pk.dx=m.dx;pk.dy=m.dy;
     }
     pk.card.classList.add('ann-pick');
     pk.card.style.pointerEvents='none'; /* 让 elementFromPoint 穿透，找交换目标 */
+    pk.picked=true;
   },
   up(e){
     const pk=this.pk;if(!pk)return;
-    if(!pk.picked){clearTimeout(pk.timer);this.pk=null;return;}
+    if(!pk.picked){this.pk=null;return;} /* 未拖动：click 正常走（开灯箱预览） */
     e.stopPropagation();
     this.drop();
   },
   cancelPk(){
     const pk=this.pk;if(!pk)return;
-    clearTimeout(pk.timer);
     if(pk.picked){
       pk.card.classList.remove('ann-pick');
       pk.card.style.pointerEvents='';
@@ -385,7 +385,14 @@ const Ann={
     if(txt){this.textDel(txt);this.save();this.commit();this.renderTexts();}
   },
   click(e){
-    if(this.pickGrace()){e.stopPropagation();} /* 拾起松手后吞掉误触点击 */
+    if(this.pickGrace()){e.stopPropagation();return;} /* 拖拽松手后吞掉误触点击 */
+    /* 卡片上的 pointerdown 被我们拦截（卡片优先于布局手势），点按开灯箱统一在这里做 */
+    const card=e.target.closest&&e.target.closest('.card');
+    if(!card||!card.closest('#wall,#layoutRoot'))return;
+    if(state.layout==='cinema')return;
+    e.stopPropagation();
+    const p=state.view[+card.dataset.i];
+    if(p)openLightbox(card,+card.dataset.i);
   },
   dblclick(e){
     const txt=e.target.closest&&e.target.closest('.ann-text');
