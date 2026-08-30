@@ -51,7 +51,7 @@ http.createServer((req, res) => {
     if (!urlPath.endsWith('/')) { res.writeHead(302, { Location: urlPath + '/' }); return res.end(); }
     const index = path.join(file, 'index.html');
     if (fs.existsSync(index)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
       return fs.createReadStream(index).pipe(res);
     }
     const entries = fs.readdirSync(file, { withFileTypes: true });
@@ -59,11 +59,14 @@ http.createServer((req, res) => {
       .filter(e => !e.name.startsWith('.'))
       .map(e => `<li><a href="${encodeURIComponent(e.name)}${e.isDirectory() ? '/' : ''}">${e.name}${e.isDirectory() ? '/' : ''}</a></li>`)
       .join('');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
     return res.end(`<!DOCTYPE html><html><body><h1>目录: ${urlPath}</h1><ul>${rows}</ul></body></html>`);
   }
   if (fs.existsSync(file) && fs.statSync(file).isFile()) {
-    res.writeHead(200, { 'Content-Type': MIME[path.extname(file).toLowerCase()] || 'application/octet-stream' });
+    const ext = path.extname(file).toLowerCase();
+    /* 页面/脚本/样式用协商缓存：代码更新后普通刷新即为最新（避免浏览器启发式缓存旧 JS） */
+    const cc = MIME[ext] && /\.(html|js|css|json)$/.test(ext) ? 'no-cache' : 'max-age=3600';
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cc });
     return fs.createReadStream(file).pipe(res);
   }
   res.writeHead(404); res.end('404');
