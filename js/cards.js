@@ -29,12 +29,19 @@ function makeCard(p,i){
     const fill=document.createElement('div');fill.className='fill';
     fill.style.backgroundImage=`url("${p.thumb||p.src}")`;
     if(TOUCH_PRIMARY){
-      /* 触屏设备：照片用背景图渲染而非 <img>——UC/QQ/夸克系浏览器长按
-         <img> 会弹原生菜单（标记广告/另存为），不响应事件阻止；
-         背景图视觉与 object-fit:contain 完全一致且无从触发菜单 */
-      const pic=document.createElement('div');pic.className='pic';
-      pic.style.backgroundImage=`url("${p.disp||p.src}")`;
-      ph.append(fill,pic);
+      /* 触屏设备：照片绘进 <canvas>——UC/QQ/夸克系内核对 <img>/背景图的自有
+         长按菜单（标记广告/另存为）不响应事件阻止，canvas 无地址无语义，
+         任何浏览器的长按菜单都无从识别；object-fit:contain 由 CSS 等效呈现 */
+      const cv=document.createElement('canvas');cv.className='pic';
+      ph.append(fill,cv);
+      const im=new Image();
+      im.onload=()=>{
+        const s=Math.min(1,800/Math.max(im.naturalWidth,im.naturalHeight));
+        cv.width=Math.max(1,Math.round(im.naturalWidth*s));
+        cv.height=Math.max(1,Math.round(im.naturalHeight*s));
+        cv.getContext('2d').drawImage(im,0,0,cv.width,cv.height);
+      };
+      im.src=p.disp||p.src;
     }else{
       const im=new Image();im.className='pic';im.src=p.disp||p.src;im.alt=p.title||'';im.draggable=false;
       im.loading='lazy';im.decoding='async';
