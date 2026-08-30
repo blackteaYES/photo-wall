@@ -131,11 +131,17 @@ const Ann={
     if(state.lb.open){const p=state.view[state.lb.idx];if(p&&typeof lbCapRender==='function')lbCapRender(p,state.lb.idx);}
   },
 
-  /* ---------- 卡片拖拽=排版（按住即拖，无长按） ----------
-     按在卡片上：拖动即交换/挪动/换序（按布局类型），并持久化；
-     按在空白处：交给布局自身手势（旋转/摇晃/控速）；
-     点按（几乎不拖）：打开灯箱预览。 */
+  /* ---------- 卡片拖拽=换位（参考浏览器标签拖动） ----------
+     按在卡片上拖动：被拖卡跟随指针；悬停到另一张卡时，它滑动到被拖卡的原位
+     做预览（模拟位置替换），移开则滑回；落在目标上松手=交换生效并持久化。
+     按在空白处：交给布局自身手势（旋转/摇晃/控速）；点按：打开灯箱预览。 */
   pickGrace(){return performance.now()-this._grace<350;},
+  glide(el,tx,ty,ms=380){ /* 带过渡地设置 translate；tx=null 表示归位 */
+    el.style.transition=`transform ${ms}ms cubic-bezier(.22,.9,.3,1)`;
+    el.style.translate=tx===null?'':tx.toFixed(1)+'px '+ty.toFixed(1)+'px';
+    clearTimeout(el.__glideT);
+    el.__glideT=setTimeout(()=>{el.style.transition='';},ms+60);
+  },
   down(e){
     const txt=e.target.closest&&e.target.closest('.ann-text');
     if(txt){this.textDown(e,txt);return;}
@@ -145,10 +151,11 @@ const Ann={
     if(state.layout==='cinema')return;
     const p=state.view[+card.dataset.i];if(!p)return;
     const mode=state.layout==='timeline'?'timeline':'swap';
-    if(!mode)return;
     e.stopPropagation(); /* 卡片优先于布局手势：容器收不到这枚按下 */
+    const r0=card.getBoundingClientRect();
     this.pk={card,mode,lid:state.layout,p,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,
-      tot:0,picked:false,dx:0,dy:0,target:null,from:+card.dataset.i,tSlot:+card.dataset.i};
+      tot:0,picked:false,target:null,from:+card.dataset.i,tSlot:+card.dataset.i,
+      a0x:r0.x+r0.width/2,a0y:r0.y+r0.height/2};
   },
   move(e){
     const pk=this.pk;if(!pk)return;
@@ -159,31 +166,30 @@ const Ann={
       if(!pk.picked)return;
     }
     e.stopPropagation();e.preventDefault();
-    if(pk.mode==='free'){
-      pk.dx+=ix;pk.dy+=iy;
-      pk.card.style.translate=pk.dx.toFixed(1)+'px '+pk.dy.toFixed(1)+'px';
-    }else if(pk.mode==='swap'){
-      pk.card.style.translate=
-        ((e.clientX-pk.sx)).toFixed(1)+'px '+((e.clientY-pk.sy)).toFixed(1)+'px';
-      const el=document.elementFromPoint(e.clientX,e.clientY);
-      const t=el&&el.closest?el.closest('.card'):null;
-      if(t!==pk.target){
-        if(pk.target)pk.target.classList.remove('ann-target');
-        pk.target=t&&t!==pk.card?t:null;
-        if(pk.target)pk.target.classList.add('ann-target');
-      }
-    }else if(pk.mode==='timeline'){
+    if(pk.mode==='timeline'){
       pk.card.style.translate=(e.clientX-pk.sx).toFixed(1)+'px 0px';
       pk.tSlot=clamp(Math.round(state.tl.idx+(e.clientX-innerWidth/2)/tlS),0,state.cards.length-1);
+      return;
+    }
+    /* 被拖卡跟随指针 */
+    pk.card.style.translate=(e.clientX-pk.sx).toFixed(1)+'px '+(e.clientY-pk.sy).toFixed(1)+'px';
+    /* 悬停到另一张卡：它滑到被拖卡原位预览；移开则滑回 */
+    const el=document.elementFromPoint(e.clientX,e.clientY);
+    const t=el&&el.closest?el.closest('.card'):null;
+    const t2=t&&t!==pk.card?t:null;
+    if(t2!==pk.target){
+      if(pk.target)this.glide(pk.target,null); /* 上一个预览目标归位 */
+      pk.target=t2||null;
+      if(pk.target){
+        pk.target.classList.add('ann-target');
+        const r=pk.target.getBoundingClientRect();
+        this.glide(pk.target,pk.a0x-(r.x+r.width/2),pk.a0y-(r.y+r.height/2)); /* 让位到被拖卡原位 */
+      }
     }
   },
   pickup(){
     const pk=this.pk;if(!pk||pk.picked)return;
     GESTURE_CLEAN[pk.lid]&&GESTURE_CLEAN[pk.lid]();
-    if(pk.mode==='free'){
-      const m=this.bucket(pk.lid).moves[pk.p.id]||{dx:0,dy:0};
-      pk.dx=m.dx;pk.dy=m.dy;
-    }
     pk.card.classList.add('ann-pick');
     pk.card.style.pointerEvents='none'; /* 让 elementFromPoint 穿透，找交换目标 */
     pk.picked=true;
@@ -199,28 +205,38 @@ const Ann={
     if(pk.picked){
       pk.card.classList.remove('ann-pick');
       pk.card.style.pointerEvents='';
-      if(pk.target)pk.target.classList.remove('ann-target');
-      if(pk.mode==='free')this.applyMoves(pk.lid); /* 回到已存位置 */
-      else pk.card.style.translate='';
+      if(pk.target)this.glide(pk.target,null);
+      this.glide(pk.card,null);
     }
     this.pk=null;
   },
   drop(){
     const pk=this.pk;
-    const {card,p,lid,mode}=pk;
+    const {card,lid,mode}=pk;
     card.classList.remove('ann-pick');
     card.style.pointerEvents='';
     if(pk.target)pk.target.classList.remove('ann-target');
     this.pk=null;this._grace=performance.now();
     if(mode==='swap'){
       if(pk.target&&pk.tot>=6){
-        const tIdx=+pk.target.dataset.i;
-        if(tIdx!==pk.from){
-          this.commitSwap(pk.card,pk.target,lid,pk.from,tIdx);
+        const j=+pk.target.dataset.i,i=pk.from;
+        if(j!==i){
+          /* 交换槽位数据：view/cards 数组、索引、持久化顺序 */
+          [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
+          [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
+          card.dataset.i=j;pk.target.dataset.i=i;
+          this.bucket(lid).order=state.view.map(x=>x.id);
+          this.save();this.commit();
+          SWAP_POKE[lid]&&SWAP_POKE[lid]();
+          /* 落位动效：被拖卡滑入目标原槽；目标卡已在被拖卡原位，去掉预览位移即贴合 */
+          this.glide(card,null);
+          this.glide(pk.target,null);
+          toast('⇄ 已交换位置');
           return;
         }
       }
-      card.style.translate=''; /* 未发生交换：撤掉跟随偏移 */
+      this.glide(card,null); /* 未命中目标：滑回原位 */
+      if(pk.target)this.glide(pk.target,null);
     }else if(mode==='timeline'){
       if(pk.tSlot!==pk.from&&pk.tot>=6){
         const v=state.view;
@@ -233,27 +249,6 @@ const Ann={
       }
     }
   },
-  /* 交换两张照片的槽位：带滑动动效，全布局统一，交换即持久化（不重建 DOM） */
-  commitSwap(elA,elB,lid,i,j){
-    /* 临时开启 transform 过渡 → 位置变化由过渡动画呈现 */
-    [elA,elB].forEach(el=>el.style.transition='transform .65s cubic-bezier(.22,.9,.3,1)');
-    /* 顺序数组交换（view=展示顺序、cards=帧循环的槽位映射） */
-    [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
-    [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
-    elA.dataset.i=j;elB.dataset.i=i;
-    /* 网格类布局的位置烤在行内变量里：交换两卡的定位变量与层级 */
-    ['--x','--y','--a','--tilt','--w','--sl','--cx','--cy','--cz'].forEach(v=>{
-      const va=elA.style.getPropertyValue(v),vb=elB.style.getPropertyValue(v);
-      if(va||vb){elA.style.setProperty(v,vb);elB.style.setProperty(v,va);}
-    });
-    const za=elA.style.zIndex,zb=elB.style.zIndex;
-    elA.style.zIndex=zb;elB.style.zIndex=za;
-    SWAP_POKE[lid]&&SWAP_POKE[lid]();
-    this.bucket(lid).order=state.view.map(x=>x.id);
-    this.save();this.commit();
-    setTimeout(()=>{[elA,elB].forEach(el=>el.style.transition='');},720);
-    toast('⇄ 已交换位置');
-  },
 
   /* ---------- 重置（确认走应用内弹层：原生 confirm 可能被浏览器永久禁止而静默失效） ---------- */
   reset(kind){
@@ -262,7 +257,7 @@ const Ann={
     const field=kind==='all'?'all':kind.replace(/^(all|lay)-/,'');
     const name=(LAYOUT_SPECS.find(l=>l.id===lid)||{}).name||lid;
     const scopeName=global?'所有布局':`「${name}」布局`;
-    const fieldName={moves:'位置',notes:'备注与时间',texts:'布局文字',order:'顺序',all:'全部调整'}[field];
+    const fieldName={pos:'图片位置顺序',notes:'备注与时间',texts:'布局文字',all:'全部调整'}[field];
     this._pending=kind;
     $('#cpText').innerHTML=`确定重置<b style="color:var(--accent)">${scopeName}</b>的${fieldName}？<br><span style="opacity:.6;font-size:11.5px">可随时用 ↩ 撤销。</span>`;
     $('#confirmPop').classList.add('open');
@@ -275,15 +270,14 @@ const Ann={
     const global=kind==='all'||kind.startsWith('all-');
     const field=kind==='all'?'all':kind.replace(/^(all|lay)-/,'');
     const clear=b=>{
-      if(field==='moves'||field==='all')b.moves={};
+      if(field==='pos'||field==='all'){b.moves={};b.order=null;}
       if(field==='notes'||field==='all'){b.notes={};b.times={};}
       if(field==='texts'||field==='all')b.texts=[];
-      if(field==='order'||field==='all')b.order=null;
     };
     if(global)Object.keys(this.data.layouts).forEach(k=>clear(this.bucket(k)));
     else clear(this.bucket(lid));
     this.save();this.commit();this.renderTexts();
-    if(!global&&(field==='order'||field==='all')&&(SWAP_LAYOUTS.includes(lid)||lid==='timeline'))rebuild(false);
+    if(!global&&(field==='pos'||field==='all')&&(SWAP_LAYOUTS.includes(lid)||lid==='timeline'))rebuild(false);
     else this.afterBuild();
     this.refresh();
     toast('↺ 已重置');
