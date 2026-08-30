@@ -27,7 +27,7 @@ const Ann={
   data:{layouts:{}},lsKey:'pwAnn_v1',saveT:0,hist:[],hi:-1,
   pk:null,noteTarget:null,_grace:0,_tiltCard:null,
 
-  /* ---------- 存储 ---------- */
+  /* ---------- 存储（同步写：备注等小数据，避免防抖窗口内刷新丢失） ---------- */
   load(){
     try{this.data=JSON.parse(localStorage.getItem(this.lsKey))||{};}catch(e){this.data={};}
     if(!this.data.layouts)this.data.layouts={};
@@ -35,7 +35,7 @@ const Ann={
   },
   save(){
     clearTimeout(this.saveT);
-    this.saveT=setTimeout(()=>{try{localStorage.setItem(this.lsKey,JSON.stringify(this.data));}catch(e){}},200);
+    try{localStorage.setItem(this.lsKey,JSON.stringify(this.data));}catch(e){}
   },
   bucket(lid){return this.data.layouts[lid]||(this.data.layouts[lid]={moves:{},notes:{},times:{},order:null,texts:[]});},
   noteOf(p){return this.bucket(state.layout).notes[p.id]||'';},
@@ -62,6 +62,7 @@ const Ann={
   restore(s){
     this.data.layouts=JSON.parse(s);this.save();
     this.afterBuild();
+    this.refresh(); /* 灯箱若开着，标题区同步刷新 */
     if(state.layout==='timeline'||SWAP_LAYOUTS.includes(state.layout))rebuild(false);
   },
   undo(){if(this.hi>0){this.hi--;this.restore(this.hist[this.hi]);this.syncTools();toast('↩ 已撤销');}},
@@ -235,7 +236,7 @@ const Ann={
     }
   },
 
-  /* ---------- 重置 ---------- */
+  /* ---------- 重置（确认走应用内弹层：原生 confirm 可能被浏览器永久禁止而静默失效） ---------- */
   reset(kind){
     const lid=state.layout;
     const global=kind==='all'||kind.startsWith('all-');
@@ -243,7 +244,17 @@ const Ann={
     const name=(LAYOUT_SPECS.find(l=>l.id===lid)||{}).name||lid;
     const scopeName=global?'所有布局':`「${name}」布局`;
     const fieldName={moves:'位置',notes:'备注与时间',texts:'布局文字',order:'顺序',all:'全部调整'}[field];
-    if(!confirm(`确定重置${scopeName}的${fieldName}？此操作可通过 ↩ 撤销。`))return;
+    this._pending=kind;
+    $('#cpText').innerHTML=`确定重置<b style="color:var(--accent)">${scopeName}</b>的${fieldName}？<br><span style="opacity:.6;font-size:11.5px">可随时用 ↩ 撤销。</span>`;
+    $('#confirmPop').classList.add('open');
+  },
+  confirmYes(){
+    const kind=this._pending;
+    $('#confirmPop').classList.remove('open');this._pending=null;
+    if(!kind)return;
+    const lid=state.layout;
+    const global=kind==='all'||kind.startsWith('all-');
+    const field=kind==='all'?'all':kind.replace(/^(all|lay)-/,'');
     const clear=b=>{
       if(field==='moves'||field==='all')b.moves={};
       if(field==='notes'||field==='all'){b.notes={};b.times={};}
@@ -255,8 +266,10 @@ const Ann={
     this.save();this.commit();this.renderTexts();
     if(!global&&(field==='order'||field==='all')&&(SWAP_LAYOUTS.includes(lid)||lid==='timeline'))rebuild(false);
     else this.afterBuild();
+    this.refresh();
     toast('↺ 已重置');
   },
+  confirmNo(){$('#confirmPop').classList.remove('open');this._pending=null;},
 
   /* ---------- 布局文字 ---------- */
   renderTexts(){
@@ -385,6 +398,7 @@ const Ann={
     if(((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'&&!typing)||((e.ctrlKey||e.metaKey)&&e.shiftKey&&e.key.toLowerCase()==='z'&&!typing)){e.preventDefault();this.redo();return;}
     if(e.key!=='Escape')return;
     if(typing&&ae.classList.contains('ann-text'))return; /* 文字编辑中：先由其自身处理 */
+    if($('#confirmPop').classList.contains('open')){e.stopPropagation();this.confirmNo();return;}
     if($('#resetPop').classList.contains('open')){e.stopPropagation();$('#resetPop').classList.remove('open');return;}
     if($('#notePop').classList.contains('open')){e.stopPropagation();this.notePopClose();return;}
   },
@@ -430,6 +444,9 @@ Ann.load();
     $('#resetPop').classList.remove('open');
     Ann.reset(b.dataset.r);
   });
+  $('#cpYes').addEventListener('click',()=>Ann.confirmYes());
+  $('#cpNo').addEventListener('click',()=>Ann.confirmNo());
+  $('#confirmPop .cp-back').addEventListener('click',()=>Ann.confirmNo());
   document.addEventListener('click',e=>{
     if($('#resetPop').classList.contains('open')&&!e.target.closest('#resetPop')&&!e.target.closest('#atReset'))
       $('#resetPop').classList.remove('open');
@@ -463,12 +480,13 @@ Ann.load();
   filter:drop-shadow(0 22px 34px rgba(0,0,0,.45));transition:none}
 .card.ann-pick .inner{transform:scale(1.05) !important}
 .card.ann-target{outline:2px solid var(--accent) !important;outline-offset:2px}
-/* 有备注的卡片：常显小角标（点击进灯箱看全文） */
+/* 有备注的卡片：常显小角标 + 标题与备注摘要直接常显（保存后立刻可见，不必悬停） */
 .card.has-note::after{
   content:'✎';position:absolute;top:6px;right:6px;z-index:6;width:18px;height:18px;
   display:grid;place-items:center;font-size:10.5px;color:#fff;border-radius:50%;
   background:color-mix(in srgb,var(--accent) 85%,transparent);
   box-shadow:0 2px 8px rgba(0,0,0,.35);pointer-events:none}
+.card.has-note .cap{opacity:1;transform:none}
 /* 悬停标题区里的备注行（空则不占位）；cap 允许换行让备注独占一行 */
 .card .cap{flex-wrap:wrap}
 .card .cap-note{flex-basis:100%;margin-top:3px;font-size:11px;line-height:1.5;letter-spacing:.02em;
@@ -500,6 +518,21 @@ Ann.load();
 #resetPop .rp-row button{height:27px;padding:0 11px;border-radius:999px;font-size:12px;
   box-shadow:inset 0 0 0 1px var(--dock-border);transition:background .2s}
 #resetPop .rp-row button:hover{background:rgba(255,255,255,.1)}
+/* 应用内确认弹层（替代原生 confirm：原生可能被浏览器永久禁止而静默失效） */
+#confirmPop{position:fixed;inset:0;z-index:58;display:none}
+#confirmPop.open{display:grid;place-items:center}
+#confirmPop .cp-back{position:absolute;inset:0;background:rgba(0,0,0,.4);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
+#confirmPop .cp-panel{
+  position:relative;width:min(400px,92vw);padding:20px;border-radius:18px;
+  background:var(--dock-bg);border:1px solid var(--dock-border);
+  backdrop-filter:blur(22px);-webkit-backdrop-filter:blur(22px);
+  box-shadow:0 30px 80px rgba(0,0,0,.45);font-size:13.5px;line-height:1.7}
+#confirmPop .cp-actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
+#confirmPop .cp-actions button{height:34px;padding:0 16px;border-radius:999px;font-size:13px;transition:background .2s,transform .2s}
+#confirmPop .cp-actions .ghost{opacity:.75}
+#confirmPop .cp-actions .ghost:hover{opacity:1;background:rgba(255,255,255,.09)}
+#confirmPop .cp-actions .primary{background:linear-gradient(120deg,var(--accent),var(--accent2));color:#fff;font-weight:600}
+#confirmPop .cp-actions .primary:hover{transform:translateY(-1px)}
 /* 备注弹层 */
 #notePop{position:fixed;inset:0;z-index:57;display:none}
 #notePop.open{display:grid;place-items:center}
