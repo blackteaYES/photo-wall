@@ -26,21 +26,34 @@ function uniqueName(name, size) {
   return { name: n, kept: false };
 }
 
+/* CORS：App 壳 / 异地 H5 跨源访问照片与上传接口（个人局域网工具，放开来源） */
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Access-Control-Allow-Headers': 'x-pw-size,content-type',
+  'Access-Control-Max-Age': '86400',
+};
+
 http.createServer((req, res) => {
   const url = new URL(req.url, 'http://x');
   const urlPath = decodeURIComponent(url.pathname);
+  /* 跨源预检（上传带自定义头 x-pw-size 会先触发 OPTIONS） */
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, CORS_HEADERS);
+    return res.end();
+  }
   /* POST /upload?name=xxx.jpg — 照片写入 photos/（个人局域网工具，无鉴权） */
   if (req.method === 'POST' && urlPath === '/upload') {
     let name = path.basename(url.searchParams.get('name') || '').replace(/[\\:*?"<>|\u0000-\u001f]/g, '').trim();
-    if (!name || !UPLOAD_RE.test(name)) { res.writeHead(415); return res.end('仅支持图片文件'); }
+    if (!name || !UPLOAD_RE.test(name)) { res.writeHead(415, CORS_HEADERS); return res.end('仅支持图片文件'); }
     const size = +(req.headers['x-pw-size'] || 0);
     fs.mkdir(UPLOAD_DIR, { recursive: true }, () => {
       const pick = uniqueName(name, size);
-      if (pick.kept) { res.writeHead(200, { 'Content-Type': 'application/json' }); return res.end(JSON.stringify({ ok: true, name: pick.name, kept: true })); }
+      if (pick.kept) { res.writeHead(200, { 'Content-Type': 'application/json', ...CORS_HEADERS }); return res.end(JSON.stringify({ ok: true, name: pick.name, kept: true })); }
       const out = fs.createWriteStream(path.join(UPLOAD_DIR, pick.name));
       req.pipe(out);
-      out.on('finish', () => { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(JSON.stringify({ ok: true, name: pick.name })); });
-      out.on('error', () => { res.writeHead(500); res.end('写入失败'); });
+      out.on('finish', () => { res.writeHead(200, { 'Content-Type': 'application/json', ...CORS_HEADERS }); res.end(JSON.stringify({ ok: true, name: pick.name })); });
+      out.on('error', () => { res.writeHead(500, CORS_HEADERS); res.end('写入失败'); });
     });
     return;
   }
@@ -48,10 +61,10 @@ http.createServer((req, res) => {
   let file = path.join(ROOT, urlPath);
   if (!file.startsWith(ROOT)) { res.writeHead(403); return res.end(); }
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) {
-    if (!urlPath.endsWith('/')) { res.writeHead(302, { Location: urlPath + '/' }); return res.end(); }
+    if (!urlPath.endsWith('/')) { res.writeHead(302, { Location: urlPath + '/', ...CORS_HEADERS }); return res.end(); }
     const index = path.join(file, 'index.html');
     if (fs.existsSync(index)) {
-      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...CORS_HEADERS });
       return fs.createReadStream(index).pipe(res);
     }
     const entries = fs.readdirSync(file, { withFileTypes: true });
@@ -59,14 +72,14 @@ http.createServer((req, res) => {
       .filter(e => !e.name.startsWith('.'))
       .map(e => `<li><a href="${encodeURIComponent(e.name)}${e.isDirectory() ? '/' : ''}">${e.name}${e.isDirectory() ? '/' : ''}</a></li>`)
       .join('');
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', ...CORS_HEADERS });
     return res.end(`<!DOCTYPE html><html><body><h1>目录: ${urlPath}</h1><ul>${rows}</ul></body></html>`);
   }
   if (fs.existsSync(file) && fs.statSync(file).isFile()) {
     const ext = path.extname(file).toLowerCase();
     /* 页面/脚本/样式用协商缓存：代码更新后普通刷新即为最新（避免浏览器启发式缓存旧 JS） */
     const cc = MIME[ext] && /\.(html|js|css|json)$/.test(ext) ? 'no-cache' : 'max-age=3600';
-    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cc });
+    res.writeHead(200, { 'Content-Type': MIME[ext] || 'application/octet-stream', 'Cache-Control': cc, ...CORS_HEADERS });
     return fs.createReadStream(file).pipe(res);
   }
   res.writeHead(404); res.end('404');

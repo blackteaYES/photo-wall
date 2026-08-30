@@ -1,5 +1,7 @@
 'use strict';
 /* ================= 全局状态 ================= */
+/* 相册服务器地址（同源网页版为空串；App 壳/异地 H5 经 ?server= 注入，见 pw-env.js） */
+const PW_SERVER=window.PW_SERVER||'';
 const state={
   photos:[],view:[],cards:[],layout:'gallery',theme:THEMES[1],bgPhoto:null,
   tempo:'std',prevTempo:'std',holdMs:2600,bgBlur:16,
@@ -153,9 +155,9 @@ function nameFromURL(u){
   }catch(e){return '';}
 }
 async function loadFromDir(){
-  if(!/^https?:$/.test(location.protocol))return[];
+  if(!PW_SERVER&&!/^https?:$/.test(location.protocol))return[];
   try{
-    const res=await fetch('photos/');
+    const res=await fetch(PW_SERVER+'photos/');
     if(!res.ok)return[];
     const doc=new DOMParser().parseFromString(await res.text(),'text/html');
     const seen=new Set();const urls=[];
@@ -177,12 +179,12 @@ async function loadFromDir(){
 }
 /* 上传到 photo-wall 服务器写入 photos/（返回稳定 URL；失败返回 null → 走 blob/IDB 兜底） */
 async function uploadToServer(f){
-  if(!/^https?:$/.test(location.protocol))return null;
+  if(!PW_SERVER&&!/^https?:$/.test(location.protocol))return null;
   try{
-    const res=await fetch('upload?name='+encodeURIComponent(f.name),{method:'POST',body:f,headers:{'x-pw-size':String(f.size)}});
+    const res=await fetch(PW_SERVER+'upload?name='+encodeURIComponent(f.name),{method:'POST',body:f,headers:{'x-pw-size':String(f.size)}});
     if(!res.ok)return null;
     const j=await res.json();
-    return j&&j.ok?new URL('photos/'+encodeURIComponent(j.name),location.href).href:null;
+    return j&&j.ok?new URL('photos/'+encodeURIComponent(j.name),(PW_SERVER||location.href)).href:null;
   }catch(e){return null;}
 }
 async function filesToPhotos(files){

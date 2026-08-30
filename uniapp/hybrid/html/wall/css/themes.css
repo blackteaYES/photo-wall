@@ -1,0 +1,97 @@
+/* ============ 卡片皮肤（主题通过 data-skin 复用） ============ */
+
+/* ---- polaroid：白框 + 胶带 + 手写日期（樱花/胶片） ---- */
+body[data-skin=polaroid]{--cr:3px}
+body[data-skin=polaroid] .card{overflow:visible}
+body[data-skin=polaroid] .card .inner{
+  border:7px solid #fff;
+  box-shadow:0 10px 26px rgba(150,90,115,.22);
+  background:#fff;
+}
+body[data-skin=polaroid] .card::before{
+  content:'';position:absolute;top:-11px;left:50%;z-index:3;width:58px;height:20px;
+  transform:translateX(-50%) rotate(-3deg);
+  background:linear-gradient(180deg,rgba(255,206,224,.8),rgba(255,222,234,.66));
+  border:1px solid rgba(255,255,255,.75);border-radius:2px;box-shadow:0 2px 6px rgba(190,110,150,.22);
+}
+body[data-skin=polaroid] .card:hover .inner{box-shadow:0 16px 36px rgba(150,90,115,.3)}
+body[data-skin=polaroid] .card .cap{background:linear-gradient(180deg,transparent,rgba(90,40,60,.5))}
+body[data-skin=polaroid] .card .cap i{
+  font-family:"Segoe Script","Bradley Hand","Comic Sans MS",cursive;font-size:12px;letter-spacing:0;
+}
+
+/* ---- frame：细白画框（浅色主题：初雪/薄荷/晨雾/樱雪） ---- */
+body[data-skin=frame]{--cr:8px}
+body[data-skin=frame] .card .inner{
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 10px 28px rgba(100,130,160,.28);
+}
+body[data-skin=frame] .card:hover .inner{
+  border-color:#fff;
+  box-shadow:0 16px 38px rgba(100,130,160,.34),0 0 18px color-mix(in srgb,var(--accent) 30%,transparent);
+}
+
+/* ---- hairline：发丝边（深色雅致） ---- */
+body[data-skin=hairline]{--cr:6px}
+body[data-skin=hairline] .card .inner{
+  border:1px solid color-mix(in srgb,var(--accent) 18%,transparent);
+  box-shadow:0 8px 26px rgba(4,4,16,.5);
+}
+body[data-skin=hairline] .card:hover .inner{
+  border-color:color-mix(in srgb,var(--accent) 42%,transparent);
+  box-shadow:0 14px 38px rgba(4,4,16,.6),0 0 20px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+
+/* ---- clip：切角 HUD（赛博系） ---- */
+body[data-skin=clip]{--cr:2px}
+body[data-skin=clip] .card .inner{
+  border:1px solid color-mix(in srgb,var(--accent) 24%,transparent);
+  box-shadow:0 0 0 1px color-mix(in srgb,var(--accent2) 9%,transparent),0 10px 26px rgba(0,0,0,.55);
+  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
+}
+body[data-skin=clip] .card::before,body[data-skin=clip] .card::after{
+  content:'';position:absolute;z-index:3;width:13px;height:13px;pointer-events:none;opacity:.6;
+}
+body[data-skin=clip] .card::before{top:4px;left:4px;border-top:1.5px solid var(--accent);border-left:1.5px solid var(--accent)}
+body[data-skin=clip] .card::after{bottom:4px;right:4px;border-bottom:1.5px solid var(--accent2);border-right:1.5px solid var(--accent2)}
+body[data-skin=clip] .card .ph::before{
+  content:'';position:absolute;inset:0;pointer-events:none;z-index:1;
+  background:repeating-linear-gradient(0deg,color-mix(in srgb,var(--accent) 5%,transparent) 0 1px,transparent 1px 4px);
+}
+body[data-skin=clip] .card:hover .inner{border-color:color-mix(in srgb,var(--accent) 60%,transparent)}
+body[data-skin=clip] .card:hover .ph img.pic{animation:glitch .38s steps(2,end) 1}
+@keyframes glitch{
+  20%{transform:translate(-3px,1px) scale(1.045);filter:hue-rotate(25deg) saturate(1.6)}
+  40%{transform:translate(3px,-1px) scale(1.045);clip-path:inset(18% 0 42% 0)}
+  60%{transform:translate(-2px,0) scale(1.045);filter:hue-rotate(-30deg)}
+  80%{transform:translate(2px,1px) scale(1.045);clip-path:inset(58% 0 8% 0)}
+}
+
+/* ---- matte：哑光深影（美术馆系） ---- */
+body[data-skin=matte]{--cr:6px}
+body[data-skin=matte] .card .inner{
+  border:1px solid rgba(255,255,255,.09);
+  box-shadow:0 14px 34px rgba(0,0,0,.55);
+}
+body[data-skin=matte] .card:hover .inner{
+  border-color:color-mix(in srgb,var(--accent) 40%,transparent);
+  box-shadow:0 18px 42px rgba(0,0,0,.62),0 0 22px color-mix(in srgb,var(--accent) 12%,transparent);
+}
+body[data-skin=matte] .card .cap{background:linear-gradient(180deg,transparent,rgba(10,10,12,.72))}
+
+/* ---- plain：无框柔和（莫兰迪） ---- */
+body[data-skin=plain]{--cr:4px}
+body[data-skin=plain] .card .inner{box-shadow:0 8px 24px rgba(120,100,80,.22)}
+body[data-skin=plain] .card:hover .inner{box-shadow:0 14px 34px rgba(120,100,80,.3)}
+
+/* ---- lumin：暖金发丝（时光画幕，浮在电影背景上） ---- */
+body[data-skin=lumin]{--cr:6px}
+body[data-skin=lumin] .card .inner{
+  border:1px solid rgba(255,246,225,.15);
+  box-shadow:0 14px 36px rgba(0,0,0,.55);
+  background:rgba(14,14,18,.22);
+}
+body[data-skin=lumin] .card:hover .inner{
+  border-color:rgba(230,201,143,.45);
+  box-shadow:0 18px 44px rgba(0,0,0,.62),0 0 22px rgba(230,201,143,.12);
+}
