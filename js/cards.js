@@ -28,9 +28,18 @@ function makeCard(p,i){
   if(p.kind==='img'){
     const fill=document.createElement('div');fill.className='fill';
     fill.style.backgroundImage=`url("${p.thumb||p.src}")`;
-    const im=new Image();im.className='pic';im.src=p.disp||p.src;im.alt=p.title||'';im.draggable=false;
-    im.loading='lazy';im.decoding='async';
-    ph.append(fill,im);
+    if(TOUCH_PRIMARY){
+      /* 触屏设备：照片用背景图渲染而非 <img>——UC/QQ/夸克系浏览器长按
+         <img> 会弹原生菜单（标记广告/另存为），不响应事件阻止；
+         背景图视觉与 object-fit:contain 完全一致且无从触发菜单 */
+      const pic=document.createElement('div');pic.className='pic';
+      pic.style.backgroundImage=`url("${p.disp||p.src}")`;
+      ph.append(fill,pic);
+    }else{
+      const im=new Image();im.className='pic';im.src=p.disp||p.src;im.alt=p.title||'';im.draggable=false;
+      im.loading='lazy';im.decoding='async';
+      ph.append(fill,im);
+    }
   }else{
     ph.style.background=`linear-gradient(135deg,${p.g1},${p.g2})`;
     ph.innerHTML=`<span class="emoji">${p.emoji||''}</span>`;

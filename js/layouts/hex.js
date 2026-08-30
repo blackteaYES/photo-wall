@@ -39,7 +39,7 @@ registerLayout({
   -webkit-mask:linear-gradient(#000,#000) content-box,linear-gradient(#000,#000);
   -webkit-mask-composite:xor;mask-composite:exclude;padding:1.5px;
 }
-body:not(.lh-none) .card.hex:hover .ph img.pic{transform:scale(1.12)}
+body:not(.lh-none) .card.hex:hover .ph .pic{transform:scale(1.12)}
 .card.hex:hover{z-index:5}
 `,
   build:buildHex,
