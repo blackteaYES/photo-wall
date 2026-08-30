@@ -6,9 +6,10 @@ function buildDesk(entrance=true){
   const areaX=30,areaY=90,areaW=W-60,areaH=H-220;
   let capN=W<700?12:24;
   if(H<500)capN=Math.min(capN,14); /* 横屏矮屏：少放几张 */
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('desk',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   let cw=clamp(W/7,140,215);
   if(areaH<300)cw=clamp(Math.min(cw,areaH*.62),96,215); /* 可用高度不足时按高度定卡宽 */

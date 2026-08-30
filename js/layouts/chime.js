@@ -47,7 +47,8 @@ function buildChime(entrance=true){
     const fin=e=>{
       if(!fig.classList.contains('lift'))return;
       fig.classList.remove('lift');
-      if(acc<6)openLightbox(fig,+fig.dataset.i);
+      /* 摆动会让松手点略偏离卡片，用宽容命中 */
+      if(acc<6){const hit=tapNear(e,'.card.chimec');if(hit)openLightbox(hit,+hit.dataset.i);}
     };
     fig.addEventListener('pointerup',fin);fig.addEventListener('pointercancel',fin);
     return fig;

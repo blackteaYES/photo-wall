@@ -4,9 +4,10 @@ function buildFan(entrance=true){
   const box=$('#fan');box.innerHTML='';
   const W=innerWidth,H=innerHeight;
   const capN=W<700?12:22;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('fan',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   const cw=clamp(W*(W<700?.3:.18),100,225);
   const total=Math.min(122,n*7.5);

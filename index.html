@@ -52,10 +52,29 @@
   <div id="layoutTexts"></div>
 </div>
 
-<div id="editBar" hidden>
-  <button id="ebDone">✓ 完成</button>
-  <button id="ebAddText">＋ 文字</button>
-  <button id="ebReset">↺ 重置本布局</button>
+<div id="annTools">
+  <button id="atUndo" title="撤销 (Ctrl+Z)" disabled>↩</button>
+  <button id="atRedo" title="恢复 (Ctrl+Y)" disabled>↪</button>
+  <button id="atReset" title="重置布局标注">↺</button>
+  <button id="atText" title="添加布局文字">Ｔ⁺</button>
+</div>
+
+<div id="resetPop">
+  <h4>重置标注 · 当前布局：<span class="rp-cur">—</span></h4>
+  <div class="rp-row"><span>本布局</span>
+    <button data-r="lay-moves">位置</button>
+    <button data-r="lay-notes">备注/时间</button>
+    <button data-r="lay-texts">文字</button>
+    <button data-r="lay-order">顺序</button>
+    <button data-r="lay-all">全部</button>
+  </div>
+  <div class="rp-row"><span>所有布局</span>
+    <button data-r="all-moves">位置</button>
+    <button data-r="all-notes">备注/时间</button>
+    <button data-r="all-texts">文字</button>
+    <button data-r="all-order">顺序</button>
+    <button data-r="all">全部</button>
+  </div>
 </div>
 
 <div id="notePop">
@@ -66,18 +85,12 @@
     <div id="npTimeRow" hidden><span>时间</span><input id="npTime" placeholder="2026.08.29" aria-label="时间节点"></div>
     <label class="np-sync"><input type="checkbox" id="npSync">同步这条备注到所有布局</label>
     <div class="np-actions">
-      <button id="npReset" class="ghost">↺ 重置本卡位置</button>
       <button id="npSave" class="primary">✓ 保存</button>
     </div>
   </div>
 </div>
 
 <nav id="dock">
-  <button class="dk-btn" id="btnEdit" title="编辑模式：拖动照片调整位置 / 写备注 / 加文字" aria-label="编辑模式">
-    <svg viewBox="0 0 24 24"><path d="M4 20l1.2-4.2L16 5a2.1 2.1 0 0 1 3 3L8.2 18.8z"/><path d="M13.5 7.5l3 3" opacity=".55"/></svg>
-    <span class="lb">编辑</span>
-  </button>
-  <span class="dk-sep"></span>
   <button class="dk-btn" id="btnLayout" title="选择布局" aria-label="选择布局">
     <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="13" width="8" height="8" rx="1.5"/></svg>
     <span class="lb">布局</span>

@@ -9,7 +9,8 @@
 ## 扩展约定
 - 新增布局：复制 `js/layouts/_template.js` → 实现 `build/frame/init` 并调用 `registerLayout` → 在 `index.html` 的 `registry.js` 之后加一行 `<script>`（顺序敏感）。菜单 / CSS / 容器自动生成。
 - 新增主题：在 `js/config.js` 的 `THEMES` 数组追加一个数据对象（约 10 行），主题面板 / 背景 / 变量 / 粒子全自动生效。
-- 布局标注（位置调整/备注/时间/布局文字）统一在 `js/annotate.js`：数据按布局分桶存 `localStorage('pwAnn_v1')`，卡片位置偏移走 CSS `translate` 属性（勿在布局帧循环里写 `style.translate`，会互相覆盖）；布局 build 之后由 `rebuild/setLayout` 自动调 `Ann.afterBuild()`，新布局无需接入即可支持编辑。
+- 布局标注（位置交换/挪动、备注/时间、顺序、布局文字、撤销/重置）统一在 `js/annotate.js`：无编辑模式，长按卡片(500ms)拾起拖拽（网格=交换、运动布局=自由挪动、时间轴=换序），备注经灯箱 ✎ 编辑。数据按布局分桶存 `localStorage('pwAnn_v1')`，卡片位置偏移走 CSS `translate` 属性（勿在布局帧循环里写 `style.translate`，会互相覆盖）；新布局加进 `SWAP_LAYOUTS`/`FREE_LAYOUTS` 常量即可获得拖拽语义，`GESTURE_CLEAN` 负责拾起时清掉布局自身拖拽状态。
+- **3D 布局容器必须 `pointer-events:none`**（`#ring/#sphere/#helix/#tunnel/#wave/#chimes/#floatScene/#cover` 已统一在 annotate.js 注入）：preserve-3d 的全屏容器平面会拦截 z<0 卡片的命中射线，导致"卡片点不到"。
 
 ## Git 约定（重要）
 - 远程：`https://github.com/blackteaYES/photo-wall.git`

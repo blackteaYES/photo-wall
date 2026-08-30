@@ -8,8 +8,8 @@ function buildMasonry(entrance=true){
   const cols=clamp(Math.round(W/target),2,7);
   const cw=(W-gap*(cols-1))/cols;
   const hs=new Array(cols).fill(pad);
-  state.view=state.photos;state.cards=[];
-  state.photos.forEach((p,i)=>{
+  state.view=Ann.orderedView('masonry',state.photos);state.cards=[];
+  state.view.forEach((p,i)=>{
     const fig=makeCard(p,i);
     const h=cw/dispRatio(p.ratio,.6,2.0);
     wall.appendChild(fig);

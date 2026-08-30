@@ -38,9 +38,9 @@ function makeCard(p,i){
   const cap=document.createElement('figcaption');cap.className='cap';
   cap.innerHTML=`<b>${p.title||''}</b>${p.date?`<i>${p.date}</i>`:''}`;
   inner.append(ph,cap);fig.appendChild(inner);
-  /* ownTap 布局自行处理点按（见 js/layouts/registry.js）；编辑模式下点卡片 = 写备注（Ann.click 委托） */
+  /* ownTap 布局自行处理点按（见 js/layouts/registry.js）；长按拾起松手后的误触点击被吞掉 */
   fig.addEventListener('click',()=>{
-    if(document.body.classList.contains('edit-on'))return;
+    if(Ann.pickGrace())return;
     const spec=Layouts[state.layout];
     if(!spec||!spec.ownTap)openLightbox(fig,i);
   });

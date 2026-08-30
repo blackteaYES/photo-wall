@@ -221,9 +221,9 @@ body.booted #sheet,body.booted #sheetBack,body.booted #toast,body.booted #layout
 .th-card .meta b{display:block;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .th-card .meta span{display:block;font-size:10.5px;opacity:.55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
-/* ============ 轮播节奏控制 ============ */
+/* ============ 轮播节奏控制（右下角：不遮挡吊挂/顶部卡片） ============ */
 #tempo{
-  position:fixed;top:calc(70px + env(safe-area-inset-top));right:18px;z-index:25;display:none;flex-direction:row;flex-wrap:wrap;
+  position:fixed;bottom:calc(88px + env(safe-area-inset-bottom));right:14px;z-index:25;display:none;flex-direction:row;flex-wrap:wrap;
   align-items:center;justify-content:flex-end;gap:2px;max-width:min(480px,calc(100vw - 24px));
   padding:6px 8px;border-radius:16px;
   background:var(--dock-bg);border:1px solid var(--dock-border);
@@ -320,7 +320,9 @@ body[data-theme=photo] #bgBtn{display:inline-flex}
 }
 .lb-ph{position:absolute;inset:0}
 .lb-ph .fill{position:absolute;inset:0;background-size:cover;background-position:center}
-.lb-ph img.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block}
+.lb-ph img.pic{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;display:block;
+  transition:transform .5s cubic-bezier(.2,.9,.3,1)}
+.lb-ph:hover img.pic{transform:scale(1.035)}
 .lb-ph .emoji{position:absolute;inset:0;display:grid;place-items:center;font-size:90px;filter:drop-shadow(0 8px 20px rgba(0,0,0,.25))}
 .lb-cap{
   position:fixed;left:0;right:0;bottom:104px;text-align:center;color:#fff;z-index:3;
@@ -415,7 +417,7 @@ body.dragover #dropHint{display:grid}
   .lb-cap{bottom:92px}
   .lb-thumb{height:42px}
   #hero .sub{letter-spacing:.18em}
-  #tempo{left:12px;right:12px;justify-content:center}
+  #tempo{left:auto;right:10px;bottom:calc(78px + env(safe-area-inset-bottom));justify-content:flex-end;max-width:calc(100vw - 90px)}
   #tempoCustom{justify-content:center}
   #bgBtn{top:64px;right:12px}
   #layoutPop .grid{grid-template-columns:repeat(3,1fr)}

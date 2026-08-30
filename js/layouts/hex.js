@@ -7,13 +7,13 @@ function buildHex(entrance=true){
   const targetW=W<700?110:158;
   const cols=Math.max(2,Math.floor((W+gap)/(targetW+gap)));
   const w=(W-gap*(cols-1))/cols, h=w;
-  state.view=state.photos;state.cards=[];
+  state.view=Ann.orderedView('hex',state.photos);state.cards=[];
   let i=0,row=0;
-  while(i<state.photos.length){
+  while(i<state.view.length){
     const cap=row%2?Math.max(1,cols-1):cols; /* 奇数行错位半格，少放一张保持不出界 */
     let x=row%2?(w+gap)/2:0;
-    for(let c=0;c<cap&&i<state.photos.length;c++,i++){
-      const p=state.photos[i];
+    for(let c=0;c<cap&&i<state.view.length;c++,i++){
+      const p=state.view[i];
       const fig=makeCard(p,i);fig.classList.add('hex');
       fig.style.width=w+'px';fig.style.height=h+'px';
       fig.style.setProperty('--x',x+'px');
