@@ -7,6 +7,8 @@
    - 备注/时间在灯箱里编辑；文字层可直接拖/双击改字/×删除
    - 所有数据操作进历史栈（↩↪ / Ctrl+Z / Ctrl+Y）；重置菜单均二次确认（应用内弹层） */
 const SWAP_LAYOUTS=['gallery','masonry','hex','fan','desk','ring','cover','ferris','sphere','helix','tunnel','wave','chime','float'];
+/* 紧凑排布布局：槽位大小由照片比例决定，交换后必须重建排布（FLIP 动画过渡） */
+const PACK_LAYOUTS=['gallery','masonry','hex'];
 const TILT_LAYOUTS=['gallery','masonry','hex','fan'];           /* 悬停 3D 倾斜 */
 /* 拖拽开始时清掉布局自身的拖拽状态（布局文件零改动的前提） */
 const GESTURE_CLEAN={
@@ -217,8 +219,31 @@ const Ann={
       if(pk.target&&pk.tot>=6){
         const j=+pk.target.dataset.i,i=pk.from;
         if(j!==i){
+          if(PACK_LAYOUTS.includes(lid)){
+            /* 紧凑排布布局：槽位随照片比例变化，交换后重建排布并按 FLIP 滑入新位 */
+            const old=new Map();
+            state.cards.forEach((c,idx)=>old.set(state.view[idx].id,c.getBoundingClientRect()));
+            [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
+            this.bucket(lid).order=state.view.map(x=>x.id);
+            this.save();this.commit();rebuild(false);
+            state.cards.forEach(c=>{
+              const p=state.view[+c.dataset.i];
+              const f=old.get(p.id);if(!f)return;
+              const n=c.getBoundingClientRect();
+              const dx=f.x-n.x,dy=f.y-n.y;
+              if(Math.abs(dx)<2&&Math.abs(dy)<2)return;
+              c.style.transition='none';
+              c.style.transform=`translate(${dx.toFixed(1)}px,${dy.toFixed(1)}px) translate(var(--x,0px),var(--y,0px))`;
+              void c.offsetWidth; /* 强制回流固化反向位置：不依赖 rAF，任何环境都能入位 */
+              c.style.transition='transform .55s cubic-bezier(.22,.9,.3,1)';
+              c.style.transform='';
+              setTimeout(()=>{c.style.transition='';},600);
+            });
+            toast('⇄ 已交换位置');
+            return;
+          }
           const A=card,B=pk.target;
-          /* 先开过渡再换位：两卡各自滑入对方槽位（释放后才交换，拖动中只高亮） */
+          /* 其余布局槽位与比例无关：临时过渡 + 交换定位变量/槽位映射，两卡滑入对方位置 */
           [A,B].forEach(el=>el.style.transition='transform .55s cubic-bezier(.22,.9,.3,1)');
           [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
           [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
@@ -279,7 +304,8 @@ const Ann={
     if(global)Object.keys(this.data.layouts).forEach(k=>clear(this.bucket(k)));
     else clear(this.bucket(lid));
     this.save();this.commit();this.renderTexts();
-    if(!global&&(field==='pos'||field==='all')&&(SWAP_LAYOUTS.includes(lid)||lid==='timeline'))rebuild(false);
+    /* 位置/顺序/全部重置后当前布局需重建：内存中的展示顺序不会自己变 */
+    if((field==='pos'||field==='all')&&(SWAP_LAYOUTS.includes(lid)||lid==='timeline'))rebuild(false);
     else this.afterBuild();
     this.refresh();
     toast('↺ 已重置');
@@ -469,6 +495,7 @@ Ann.load();
   $('#cpYes').addEventListener('click',()=>Ann.confirmYes());
   $('#cpNo').addEventListener('click',()=>Ann.confirmNo());
   $('#confirmPop .cp-back').addEventListener('click',()=>Ann.confirmNo());
+  $('#npSave').addEventListener('click',()=>Ann.notePopSave());
   document.addEventListener('click',e=>{
     if($('#resetPop').classList.contains('open')&&!e.target.closest('#resetPop')&&!e.target.closest('#atReset'))
       $('#resetPop').classList.remove('open');
