@@ -9,6 +9,8 @@
 const SWAP_LAYOUTS=['gallery','masonry','hex','fan','desk','ring','cover','ferris','sphere','helix','tunnel','wave','chime','float'];
 /* 紧凑排布布局：槽位大小由照片比例决定，交换后必须重建排布（FLIP 动画过渡） */
 const PACK_LAYOUTS=['gallery','masonry','hex'];
+/* 触屏为主的设备（手机）：可滚动布局用长按拾起，直接滑动=滚动页面 */
+const TOUCH_PRIMARY=matchMedia('(pointer:coarse)').matches;
 const TILT_LAYOUTS=['gallery','masonry','hex','fan'];           /* 悬停 3D 倾斜 */
 /* 拖拽开始时清掉布局自身的拖拽状态（布局文件零改动的前提） */
 const GESTURE_CLEAN={
@@ -31,7 +33,7 @@ const SWAP_POKE={
 };
 const Ann={
   data:{layouts:{}},lsKey:'pwAnn_v1',saveT:0,hist:[],hi:-1,
-  pk:null,noteTarget:null,_grace:0,_tiltCard:null,
+  pk:null,noteTarget:null,_grace:0,_tiltCard:null,_forceHold:false, /* _forceHold：测试钩子，模拟触摸端长按 */
   fmtDate(d){return d.getFullYear()+'.'+String(d.getMonth()+1).padStart(2,'0')+'.'+String(d.getDate()).padStart(2,'0');},
 
   /* ---------- 存储（同步写：备注等小数据，避免防抖窗口内刷新丢失） ---------- */
@@ -135,8 +137,9 @@ const Ann={
   },
 
   /* ---------- 卡片拖拽=换位（参考浏览器标签拖动） ----------
-     按在卡片上拖动：被拖卡跟随指针；悬停到另一张卡时，它滑动到被拖卡的原位
-     做预览（模拟位置替换），移开则滑回；落在目标上松手=交换生效并持久化。
+     桌面：按在卡片上拖动即换位；移动端可滚动布局（画廊/瀑布流/蜂巢）改为
+     长按 350ms 拾起——直接滑动立即交还滚动（无长按时手势与页面滚动冲突，
+     这就是手机上拖不动/滑不动的原因）；全屏布局无滚动冲突，按住即拖。
      按在空白处：交给布局自身手势（旋转/摇晃/控速）；点按：打开灯箱预览。 */
   pickGrace(){return performance.now()-this._grace<350;},
   glide(el,tx,ty,ms=380){ /* 带过渡地设置 translate；tx=null 表示归位。过渡走 translate 属性：
@@ -155,19 +158,31 @@ const Ann={
     if(state.layout==='cinema')return;
     const p=state.view[+card.dataset.i];if(!p)return;
     const mode=state.layout==='timeline'?'timeline':'swap';
-    e.stopPropagation(); /* 卡片优先于布局手势：容器收不到这枚按下 */
+    /* 移动端可滚动布局：长按 350ms 拾起（直接滑动=滚动页面，不拦）；
+       其余情况立即接管（桌面鼠标无滚动冲突，全屏布局无滚动空间） */
+    const hold=(TOUCH_PRIMARY||this._forceHold)&&PACK_LAYOUTS.includes(state.layout);
+    if(!hold)e.stopPropagation(); /* 卡片优先于布局手势 */
     const r0=card.getBoundingClientRect();
-    this.pk={card,mode,lid:state.layout,p,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,
+    this.pk={card,mode,lid:state.layout,p,pid:e.pointerId,hold,
+      sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,
       tot:0,picked:false,target:null,from:+card.dataset.i,tSlot:+card.dataset.i,
-      a0x:r0.x+r0.width/2,a0y:r0.y+r0.height/2};
+      a0x:r0.x+r0.width/2,a0y:r0.y+r0.height/2,
+      timer:hold?setTimeout(()=>this.pickup(),350):0};
   },
   move(e){
-    const pk=this.pk;if(!pk)return;
+    const pk=this.pk;if(!pk||e.pointerId!==pk.pid)return;
     const ix=e.clientX-pk.lx,iy=e.clientY-pk.ly;
     pk.lx=e.clientX;pk.ly=e.clientY;pk.tot+=Math.abs(ix)+Math.abs(iy);
     if(!pk.picked){
-      if(pk.tot>8)this.pickup();
-      if(!pk.picked)return;
+      if(pk.hold){
+        /* 长按模式（移动端可滚动布局）：拖动意图先让位给滚动，超阈值即放弃拾起 */
+        if(pk.tot>8){clearTimeout(pk.timer);this.pk=null;return;}
+        if(!pk.picked)return;
+      }else{
+        /* 立即模式（桌面/全屏布局）：移动即拾起 */
+        if(pk.tot>8)this.pickup();
+        if(!pk.picked)return;
+      }
     }
     e.stopPropagation();e.preventDefault();
     if(pk.mode==='timeline'){
@@ -193,15 +208,17 @@ const Ann={
     pk.card.classList.add('ann-pick');
     pk.card.style.pointerEvents='none'; /* 让 elementFromPoint 穿透，找交换目标 */
     pk.picked=true;
+    if(TOUCH_PRIMARY&&navigator.vibrate)navigator.vibrate(8); /* 拾起触觉反馈（不支持的设备静默忽略） */
   },
   up(e){
-    const pk=this.pk;if(!pk)return;
-    if(!pk.picked){this.pk=null;return;} /* 未拖动：click 正常走（开灯箱预览） */
+    const pk=this.pk;if(!pk||e.pointerId!==pk.pid)return;
+    if(!pk.picked){clearTimeout(pk.timer);this.pk=null;return;} /* 未拖动：click 正常走（开灯箱预览） */
     e.stopPropagation();
     this.drop();
   },
   cancelPk(){
     const pk=this.pk;if(!pk)return;
+    clearTimeout(pk.timer);
     if(pk.picked){
       pk.card.classList.remove('ann-pick');
       pk.card.style.pointerEvents='';
@@ -532,6 +549,8 @@ Ann.load();
   document.addEventListener('pointerup',e=>Ann.up(e),true);
   document.addEventListener('pointerup',e=>Ann.up2(e),true);
   document.addEventListener('pointercancel',()=>Ann.cancelPk(),true);
+  /* 长按拾起后锁住页面滚动：触摸移动被 preventDefault，滚动只在未拾起时可用 */
+  document.addEventListener('touchmove',e=>{if(Ann.pk&&Ann.pk.picked)e.preventDefault();},{passive:false});
   document.addEventListener('click',e=>Ann.click(e),true);
   document.addEventListener('dblclick',e=>Ann.dblclick(e),true);
   document.addEventListener('keydown',e=>Ann.key(e),true);
@@ -546,9 +565,9 @@ Ann.load();
 /* 3D 容器平面拦截点击：preserve-3d 容器（inset:0 的透明平面）会挡住 z<0 卡片的
    命中射线——容器全部放行事件，卡片自身保持可点（外层 wrap 的手势不受影响） */
 #ring,#sphere,#helix,#tunnel,#wave,#chimes,#floatScene,#cover{pointer-events:none}
-.card{pointer-events:auto}
-/* 手机上卡片拖拽=排版，不与页面滚动抢手势：滚动改用卡片间的空白区域 */
-#wall .card,.ly-layer{touch-action:none}
+.card{pointer-events:auto;-webkit-touch-callout:none}
+/* 全屏布局容器无滚动空间：触摸手势不交给浏览器（可滚动布局的手指滑动留给页面滚动） */
+.ly-layer{touch-action:none}
 /* 长按拾起与交换目标高亮 */
 .card.ann-pick{z-index:2000 !important;cursor:grabbing;
   filter:drop-shadow(0 22px 34px rgba(0,0,0,.45));transition:none}
