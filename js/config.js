@@ -1,6 +1,11 @@
 'use strict';
 /* ================= 主题（20 套，卡片样式经 skin 复用） ================= */
 const THEMES=[
+  {id:'photo',name:'时光画幕',emoji:'🖼',skin:'lumin',pName:'你的照片 · 模糊流转 · 电影感',
+   solid:'#101014',gradient:'linear-gradient(180deg,#1a1b20 0%,#101014 100%)',
+   accent:'#e6c98f',accent2:'#9aa7bd',text:'#f2ede2',
+   dock:'rgba(14,14,18,.62)',dockBorder:'rgba(230,201,143,.2)',lb:'rgba(4,4,8,.8)',
+   vig:'rgba(0,0,0,.5)',blobOp:.1,blobBlend:'screen',grain:.05,particle:'dust'},
   {id:'sakura',name:'樱花日记',emoji:'🌸',skin:'polaroid',pName:'樱花 · 画框 · 奶油纸',
    solid:'#f6e9e6',
    gradient:`radial-gradient(1000px 680px at 82% -8%,rgba(255,212,188,.6) 0%,rgba(255,212,188,0) 60%),
@@ -78,11 +83,6 @@ const THEMES=[
    accent:'#a0836a',accent2:'#8a8f8c',text:'#5a5248',
    dock:'rgba(245,240,233,.76)',dockBorder:'rgba(140,120,100,.24)',lb:'rgba(70,60,50,.44)',
    vig:'rgba(120,100,80,.14)',blobOp:.22,blobBlend:'normal',grain:.035,particle:'dust'},
-  {id:'photo',name:'时光画幕',emoji:'🖼',skin:'lumin',pName:'你的照片 · 模糊流转 · 电影感',
-   solid:'#101014',gradient:'linear-gradient(180deg,#1a1b20 0%,#101014 100%)',
-   accent:'#e6c98f',accent2:'#9aa7bd',text:'#f2ede2',
-   dock:'rgba(14,14,18,.62)',dockBorder:'rgba(230,201,143,.2)',lb:'rgba(4,4,8,.8)',
-   vig:'rgba(0,0,0,.5)',blobOp:.1,blobBlend:'screen',grain:.05,particle:'dust'},
   /* ---------- 新增 11 主题 ---------- */
   {id:'tundra',name:'苔原秘境',emoji:'🌿',skin:'hairline',pName:'萤火 · 苔绿 · 鎏金',
    solid:'#081109',

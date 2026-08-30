@@ -229,7 +229,7 @@ body.booted #sheet,body.booted #sheetBack,body.booted #toast,body.booted #layout
   background:var(--dock-bg);border:1px solid var(--dock-border);
   backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
 }
-body[data-theme=photo] #tempo{top:calc(112px + env(safe-area-inset-top))}
+body[data-theme=photo] #tempo{border-color:color-mix(in srgb,#e6c98f 25%,transparent)}
 #tempoToggle{font-weight:600;height:26px;padding:0 12px;border-radius:999px;font-size:11.5px;
   box-shadow:inset 0 0 0 1.5px var(--accent);margin-right:4px;transition:background .2s}
 #tempoToggle:hover{background:rgba(255,255,255,.09)}

@@ -173,18 +173,14 @@ const Ann={
     }
     /* 被拖卡跟随指针 */
     pk.card.style.translate=(e.clientX-pk.sx).toFixed(1)+'px '+(e.clientY-pk.sy).toFixed(1)+'px';
-    /* 悬停到另一张卡：它滑到被拖卡原位预览；移开则滑回 */
+    /* 悬停到另一张卡：仅高亮目标；交换在完全释放后带动效执行 */
     const el=document.elementFromPoint(e.clientX,e.clientY);
     const t=el&&el.closest?el.closest('.card'):null;
     const t2=t&&t!==pk.card?t:null;
     if(t2!==pk.target){
-      if(pk.target)this.glide(pk.target,null); /* 上一个预览目标归位 */
+      if(pk.target)pk.target.classList.remove('ann-target');
       pk.target=t2||null;
-      if(pk.target){
-        pk.target.classList.add('ann-target');
-        const r=pk.target.getBoundingClientRect();
-        this.glide(pk.target,pk.a0x-(r.x+r.width/2),pk.a0y-(r.y+r.height/2)); /* 让位到被拖卡原位 */
-      }
+      if(pk.target)pk.target.classList.add('ann-target');
     }
   },
   pickup(){
@@ -221,22 +217,28 @@ const Ann={
       if(pk.target&&pk.tot>=6){
         const j=+pk.target.dataset.i,i=pk.from;
         if(j!==i){
-          /* 交换槽位数据：view/cards 数组、索引、持久化顺序 */
+          const A=card,B=pk.target;
+          /* 先开过渡再换位：两卡各自滑入对方槽位（释放后才交换，拖动中只高亮） */
+          [A,B].forEach(el=>el.style.transition='transform .55s cubic-bezier(.22,.9,.3,1)');
           [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
           [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
-          card.dataset.i=j;pk.target.dataset.i=i;
+          A.dataset.i=j;B.dataset.i=i;
+          ['--x','--y','--a','--tilt','--w','--sl','--cx','--cy','--cz'].forEach(v=>{
+            const va=A.style.getPropertyValue(v),vb=B.style.getPropertyValue(v);
+            if(va||vb){A.style.setProperty(v,vb);B.style.setProperty(v,va);}
+          });
+          const za=A.style.zIndex,zb=B.style.zIndex;
+          A.style.zIndex=zb;B.style.zIndex=za;
+          A.style.translate='';B.style.translate='';
+          SWAP_POKE[lid]&&SWAP_POKE[lid]();
           this.bucket(lid).order=state.view.map(x=>x.id);
           this.save();this.commit();
-          SWAP_POKE[lid]&&SWAP_POKE[lid]();
-          /* 落位动效：被拖卡滑入目标原槽；目标卡已在被拖卡原位，去掉预览位移即贴合 */
-          this.glide(card,null);
-          this.glide(pk.target,null);
+          setTimeout(()=>{[A,B].forEach(el=>el.style.transition='');},620);
           toast('⇄ 已交换位置');
           return;
         }
       }
       this.glide(card,null); /* 未命中目标：滑回原位 */
-      if(pk.target)this.glide(pk.target,null);
     }else if(mode==='timeline'){
       if(pk.tSlot!==pk.from&&pk.tot>=6){
         const v=state.view;
@@ -473,6 +475,9 @@ Ann.load();
   });
   $('.lb-notebtn').addEventListener('click',()=>{
     const p=state.view[state.lb.idx];if(p)Ann.notePopOpen(p);
+  });
+  $('#npText').addEventListener('keydown',e=>{
+    if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();Ann.notePopSave();} /* Enter 直接保存，Shift+Enter 换行 */
   });
   document.addEventListener('pointerdown',e=>Ann.down(e),true);
   document.addEventListener('pointermove',e=>Ann.move(e),true);

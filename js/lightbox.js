@@ -39,7 +39,7 @@ function buildStrip(){
   state.view.forEach((p,i)=>{
     const b=document.createElement('button');b.className='lb-thumb';
     b.title=p.title||`第 ${i+1} 张`;
-    if(p.kind==='img')b.style.backgroundImage=`url("${p.thumb||p.src}")`;
+      if(p.kind==='img')b.style.backgroundImage=`url("${p.mid||p.disp||p.src}")`;
     else b.style.background=`linear-gradient(135deg,${p.g1},${p.g2})`;
     b.style.width=(50*clamp(p.ratio||1,.72,1.45)).toFixed(0)+'px';
     b.addEventListener('click',()=>{if(i!==state.lb.idx)navTo(i,i>state.lb.idx?1:-1);});

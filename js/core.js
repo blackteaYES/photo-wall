@@ -117,6 +117,12 @@ function deriveVariants(img){
     g1.drawImage(img,0,0,c1.width,c1.height);
     g1.fillStyle='rgba(0,0,0,.12)';g1.fillRect(0,0,c1.width,c1.height);
     const thumb=c1.toDataURL('image/jpeg',.6);
+    /* 灯箱缩略条用的中图：24px 放大会糊 */
+    const s3=160/Math.max(w,h);
+    const c3=document.createElement('canvas');
+    c3.width=Math.max(1,Math.round(w*s3));c3.height=Math.max(1,Math.round(h*s3));
+    c3.getContext('2d').drawImage(img,0,0,c3.width,c3.height);
+    const mid=c3.toDataURL('image/jpeg',.72);
     let disp=img.src;
     if(Math.max(w,h)>1400){
       const s2=1000/Math.max(w,h);
@@ -125,15 +131,15 @@ function deriveVariants(img){
       c2.getContext('2d').drawImage(img,0,0,c2.width,c2.height);
       disp=c2.toDataURL('image/jpeg',.85);
     }
-    return{thumb,disp};
-  }catch(e){return{thumb:img.src,disp:img.src};}
+    return{thumb,disp,mid};
+  }catch(e){return{thumb:img.src,disp:img.src,mid:img.src};}
 }
 function probeImage(src){
   return new Promise(res=>{
     const im=new Image();
     im.onload=()=>{
       const v=deriveVariants(im);
-      res({ok:true,src,ratio:(im.naturalWidth/im.naturalHeight)||1,thumb:v.thumb,disp:v.disp});
+      res({ok:true,src,ratio:(im.naturalWidth/im.naturalHeight)||1,thumb:v.thumb,mid:v.mid,disp:v.disp});
     };
     im.onerror=()=>res({ok:false});
     im.src=src;
@@ -164,7 +170,7 @@ async function loadFromDir(){
     const out=[];
     for(const u of urls.slice(0,120)){
       const p=await probeImage(u);
-      if(p.ok)out.push({id:u,kind:'img',src:u,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromURL(u),date:''});
+      if(p.ok)out.push({id:u,kind:'img',src:u,ratio:p.ratio,thumb:p.thumb,mid:p.mid,disp:p.disp,title:nameFromURL(u),date:''});
     }
     return out;
   }catch(e){return[];}
@@ -189,12 +195,12 @@ async function filesToPhotos(files){
     const p=await probeImage(probeSrc);
     if(!p.ok){if(!stable)URL.revokeObjectURL(probeSrc);continue;}
     if(stable){
-      out.push({id:stable,kind:'img',src:stable,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFile(f),date:''});
+      out.push({id:stable,kind:'img',src:stable,ratio:p.ratio,thumb:p.thumb,mid:p.mid,disp:p.disp,title:nameFromFile(f),date:''});
     }else{
       lost=true;state.objUrls.push(probeSrc);
       const key='idb·'+f.name+'·'+f.size+'·'+f.lastModified; /* 同文件稳定键，重导不重复 */
       IDB.save({id:key,name:f.name,type:f.type,blob:f,addedAt:Date.now()});
-      out.push({id:key,kind:'img',src:probeSrc,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFile(f),date:''});
+      out.push({id:key,kind:'img',src:probeSrc,ratio:p.ratio,thumb:p.thumb,mid:p.mid,disp:p.disp,title:nameFromFile(f),date:''});
     }
   }
   if(lost)toast(imgs.length?'⚠ 部分照片未能持久保存（仅本次会话有效）':'⚠ 未能读取图片');
@@ -209,7 +215,7 @@ async function loadFromIdb(){
     const p=await probeImage(url);
     if(p.ok){
       state.objUrls.push(url);
-      out.push({id:r.id,kind:'img',src:url,ratio:p.ratio,thumb:p.thumb,disp:p.disp,title:nameFromFileName(r.name),date:''});
+      out.push({id:r.id,kind:'img',src:url,ratio:p.ratio,thumb:p.thumb,mid:p.mid,disp:p.disp,title:nameFromFileName(r.name),date:''});
     }else IDB.remove(r.id);
   }
   return out;
