@@ -5,9 +5,10 @@ function buildSphere(entrance=true){
   const sph=$('#sphere');sph.innerHTML='';
   const W=innerWidth,H=innerHeight;
   const capN=W<700?18:30;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('sphere',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   const cw=clamp(W*(W<700?.22:.13),78,170);
   sphereR=Math.min(W,H)*.36;

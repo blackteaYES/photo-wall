@@ -5,9 +5,10 @@ function buildFloat(entrance=true){
   const box=$('#floatScene');box.innerHTML='';
   const W=innerWidth,H=innerHeight;
   const capN=W<700?14:30;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('float',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   const cw=clamp(W*.13,80,150);
   const frac=x=>{const v=Math.sin(x*12.9898)*43758.5453;return v-Math.floor(v);};

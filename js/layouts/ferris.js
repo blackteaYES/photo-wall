@@ -12,9 +12,10 @@ function buildFerris(entrance=true){
   const box=$('#ferris');box.innerHTML='';feSpokes=[];
   const W=innerWidth,H=innerHeight;
   const capN=W<700?10:16;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('ferris',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   feR=Math.min(W*.37,H*.33);
   const cw=clamp(feR*.42,72,150);

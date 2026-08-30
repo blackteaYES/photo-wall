@@ -1,15 +1,14 @@
 'use strict';
-/* ================= 布局标注：位置交换/挪动 · 备注/时间 · 布局文字 · 撤销/重置 =================
+/* ================= 布局标注：图片换位/换序 · 备注/时间 · 布局文字 · 撤销/重置 =================
    无编辑模式，全部直接操作：
-   - 长按卡片(300ms)拾起 → 网格布局拖到另一张上=交换位置；运动布局=自由挪动(持久化)；时间轴=拖到目标槽换序
-   - 快速拖动仍交给布局自身手势（旋转/摇晃/控速），长按才拾起，互不冲突
+   - 按住任意卡片拖动=排版：拖到另一张上松手=两者交换位置（所有带卡片的布局统一语义，
+     附交换动效）；时间轴=拖到目标槽换序。交换即持久化，刷新后保留
+   - 按在空白处拖动=布局自身手势（旋转/摇晃/控速）；点按卡片=打开灯箱预览
    - 备注/时间在灯箱里编辑；文字层可直接拖/双击改字/×删除
-   - 所有数据操作进历史栈（↩↪ / Ctrl+Z / Ctrl+Y）；重置菜单支持分项/单布局/全局，均二次确认
-   位置偏移写 CSS translate 属性——与各布局 transform 自动复合，帧循环零感知。 */
-const SWAP_LAYOUTS=['gallery','masonry','hex','fan'];           /* 长按拖拽=交换位置 */
-const FREE_LAYOUTS=['ring','cover','ferris','sphere','helix','tunnel','wave','chime','float','desk']; /* 长按拖拽=自由挪动 */
+   - 所有数据操作进历史栈（↩↪ / Ctrl+Z / Ctrl+Y）；重置菜单均二次确认（应用内弹层） */
+const SWAP_LAYOUTS=['gallery','masonry','hex','fan','desk','ring','cover','ferris','sphere','helix','tunnel','wave','chime','float'];
 const TILT_LAYOUTS=['gallery','masonry','hex','fan'];           /* 悬停 3D 倾斜 */
-/* 拾起时清掉布局自身的拖拽状态（布局文件零改动的前提） */
+/* 拖拽开始时清掉布局自身的拖拽状态（布局文件零改动的前提） */
 const GESTURE_CLEAN={
   ring(){state.ring.drag=false;document.body.classList.remove('ring-dragging');const w=$('#ringWrap');if(w)w.style.cursor='grab';},
   cover(){state.cf.drag=false;const w=$('#coverWrap');if(w)w.style.cursor='grab';},
@@ -23,6 +22,11 @@ const GESTURE_CLEAN={
   desk(){state.cards.forEach(c=>c.classList.remove('lift'));},
   float(){},
 };
+/* 交换后需要布局立即重排的脏标记（其余布局每帧无条件重写位置） */
+const SWAP_POKE={
+  ring(){ringDirty=true;},
+  cover(){cfDirty=true;},
+};
 const Ann={
   data:{layouts:{}},lsKey:'pwAnn_v1',saveT:0,hist:[],hi:-1,
   pk:null,noteTarget:null,_grace:0,_tiltCard:null,
@@ -31,6 +35,11 @@ const Ann={
   load(){
     try{this.data=JSON.parse(localStorage.getItem(this.lsKey))||{};}catch(e){this.data={};}
     if(!this.data.layouts)this.data.layouts={};
+    /* 规范化桶结构并迁移掉已废弃的自由偏移（现交互为交换槽位） */
+    Object.keys(this.data.layouts).forEach(k=>{
+      const b=this.data.layouts[k]||{};
+      this.data.layouts[k]={moves:{},notes:b.notes||{},times:b.times||{},order:b.order||null,texts:b.texts||[]};
+    });
     this.hist=[this.snap()];this.hi=0;
   },
   save(){
@@ -135,7 +144,7 @@ const Ann={
     if(!card||!card.closest('#wall,#layoutRoot'))return; /* 空白处：布局手势 */
     if(state.layout==='cinema')return;
     const p=state.view[+card.dataset.i];if(!p)return;
-    const mode=state.layout==='timeline'?'timeline':SWAP_LAYOUTS.includes(state.layout)?'swap':FREE_LAYOUTS.includes(state.layout)?'free':null;
+    const mode=state.layout==='timeline'?'timeline':'swap';
     if(!mode)return;
     e.stopPropagation(); /* 卡片优先于布局手势：容器收不到这枚按下 */
     this.pk={card,mode,lid:state.layout,p,sx:e.clientX,sy:e.clientY,lx:e.clientX,ly:e.clientY,
@@ -203,22 +212,11 @@ const Ann={
     card.style.pointerEvents='';
     if(pk.target)pk.target.classList.remove('ann-target');
     this.pk=null;this._grace=performance.now();
-    if(mode==='free'){
-      const b=this.bucket(lid);
-      const cur=b.moves[p.id];
-      if(pk.tot>=6&&(!cur||cur.dx!==Math.round(pk.dx)||cur.dy!==Math.round(pk.dy))){
-        b.moves[p.id]={dx:Math.round(pk.dx),dy:Math.round(pk.dy)};
-        this.save();this.commit();toast('✥ 位置已调整');
-      }
-    }else if(mode==='swap'){
+    if(mode==='swap'){
       if(pk.target&&pk.tot>=6){
         const tIdx=+pk.target.dataset.i;
         if(tIdx!==pk.from){
-          const ids=state.view.map(x=>x.id);
-          [ids[pk.from],ids[tIdx]]=[ids[tIdx],ids[pk.from]];
-          this.bucket(lid).order=ids;
-          this.save();this.commit();rebuild(false);
-          toast('⇄ 已交换位置');
+          this.commitSwap(pk.card,pk.target,lid,pk.from,tIdx);
           return;
         }
       }
@@ -234,6 +232,27 @@ const Ann={
         card.style.translate='';
       }
     }
+  },
+  /* 交换两张照片的槽位：带滑动动效，全布局统一，交换即持久化（不重建 DOM） */
+  commitSwap(elA,elB,lid,i,j){
+    /* 临时开启 transform 过渡 → 位置变化由过渡动画呈现 */
+    [elA,elB].forEach(el=>el.style.transition='transform .65s cubic-bezier(.22,.9,.3,1)');
+    /* 顺序数组交换（view=展示顺序、cards=帧循环的槽位映射） */
+    [state.view[i],state.view[j]]=[state.view[j],state.view[i]];
+    [state.cards[i],state.cards[j]]=[state.cards[j],state.cards[i]];
+    elA.dataset.i=j;elB.dataset.i=i;
+    /* 网格类布局的位置烤在行内变量里：交换两卡的定位变量与层级 */
+    ['--x','--y','--a','--tilt','--w','--sl','--cx','--cy','--cz'].forEach(v=>{
+      const va=elA.style.getPropertyValue(v),vb=elB.style.getPropertyValue(v);
+      if(va||vb){elA.style.setProperty(v,vb);elB.style.setProperty(v,va);}
+    });
+    const za=elA.style.zIndex,zb=elB.style.zIndex;
+    elA.style.zIndex=zb;elB.style.zIndex=za;
+    SWAP_POKE[lid]&&SWAP_POKE[lid]();
+    this.bucket(lid).order=state.view.map(x=>x.id);
+    this.save();this.commit();
+    setTimeout(()=>{[elA,elB].forEach(el=>el.style.transition='');},720);
+    toast('⇄ 已交换位置');
   },
 
   /* ---------- 重置（确认走应用内弹层：原生 confirm 可能被浏览器永久禁止而静默失效） ---------- */
@@ -525,6 +544,11 @@ Ann.load();
 #resetPop .rp-row button{height:27px;padding:0 11px;border-radius:999px;font-size:12px;
   box-shadow:inset 0 0 0 1px var(--dock-border);transition:background .2s}
 #resetPop .rp-row button:hover{background:rgba(255,255,255,.1)}
+#resetPop .rp-big{
+  display:block;width:100%;text-align:left;height:36px;padding:0 12px;margin-top:6px;
+  border-radius:10px;font-size:12.5px;letter-spacing:.04em;
+  box-shadow:inset 0 0 0 1px var(--dock-border);transition:background .2s}
+#resetPop .rp-big:hover{background:rgba(255,255,255,.1)}
 /* 应用内确认弹层（替代原生 confirm：原生可能被浏览器永久禁止而静默失效） */
 #confirmPop{position:fixed;inset:0;z-index:58;display:none}
 #confirmPop.open{display:grid;place-items:center}

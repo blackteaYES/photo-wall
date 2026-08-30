@@ -5,9 +5,10 @@ function buildCover(entrance=true){
   const box=$('#cover');box.innerHTML='';
   const W=innerWidth,H=innerHeight;
   const capN=W<700?12:28;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('cover',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   cfCW=clamp(W*(W<700?.5:.3),150,330);
   cfCW=Math.min(cfCW,H*.52);

@@ -7,9 +7,10 @@ function buildWave(entrance=true){
   wvCols=W<700?4:7;
   const rows=W<700?4:5;
   const capN=wvCols*rows;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('wave',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   wvCW=clamp(W*.1,70,150);
   wvGapZ=clamp(W*.42,320,640);

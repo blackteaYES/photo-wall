@@ -5,9 +5,10 @@ function buildRing(entrance=true){
   const ring=$('#ring');ring.innerHTML='';
   const W=innerWidth,H=innerHeight;
   const capN=W<700?14:40;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('ring',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   ringCW=W<700?clamp(W*.42,110,190):clamp(W*.22,104,250);
   ringCW=Math.min(ringCW,H*.42);

@@ -5,9 +5,10 @@ function buildHelix(entrance=true){
   const box=$('#helix');box.innerHTML='';
   const W=innerWidth,H=innerHeight;
   const capN=W<700?12:26;
-  state.view=state.photos.length>capN
-    ? Array.from({length:capN},(_,i)=>state.photos[Math.floor(i*state.photos.length/capN)])
-    : state.photos;
+  const all=Ann.orderedView('helix',state.photos);
+  state.view=all.length>capN
+    ? Array.from({length:capN},(_,i)=>all[Math.floor(i*all.length/capN)])
+    : all;
   const n=state.view.length;if(!n)return;
   const cw=clamp(W*.16,70,150);
   hxR=clamp(W*.26,110,300);
